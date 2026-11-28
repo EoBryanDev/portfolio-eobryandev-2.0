@@ -43,7 +43,11 @@ const MASK_CSS =
 
 type Shots = Record<string, Buffer>;
 
-async function capture(browser: import('@playwright/test').Browser, url: string, vp: (typeof VIEWPORTS)[number]): Promise<Shots> {
+async function capture(
+  browser: import('@playwright/test').Browser,
+  url: string,
+  vp: (typeof VIEWPORTS)[number],
+): Promise<Shots> {
   const ctx = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
     isMobile: vp.mobile,
@@ -54,7 +58,9 @@ async function capture(browser: import('@playwright/test').Browser, url: string,
     const page = await ctx.newPage();
     await page.goto(url, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
-    const total = await page.evaluate(() => document.documentElement.scrollHeight);
+    const total = await page.evaluate(
+      () => document.documentElement.scrollHeight,
+    );
     for (let y = 0; y <= total; y += 200) {
       await page.evaluate((v) => window.scrollTo(0, v), y);
       await page.waitForTimeout(60);
@@ -70,7 +76,10 @@ async function capture(browser: import('@playwright/test').Browser, url: string,
         const e = document.querySelector(q);
         if (!e) return;
         const r = e.getBoundingClientRect();
-        window.scrollTo(0, Math.max(0, window.scrollY + r.bottom - window.innerHeight + 1));
+        window.scrollTo(
+          0,
+          Math.max(0, window.scrollY + r.bottom - window.innerHeight + 1),
+        );
       }, sel);
       await page.waitForTimeout(1200);
       await page.evaluate(() => window.scrollBy(0, 1));
@@ -96,7 +105,11 @@ async function diff(page: Page, a: Buffer, b: Buffer) {
         });
       const [ia, ib] = await Promise.all([load(x), load(y)]);
       if (ia.width !== ib.width || ia.height !== ib.height) {
-        return { ratio: 1, png: '', size: `${ia.width}x${ia.height} vs ${ib.width}x${ib.height}` };
+        return {
+          ratio: 1,
+          png: '',
+          size: `${ia.width}x${ia.height} vs ${ib.width}x${ib.height}`,
+        };
       }
       const w = ia.width;
       const h = ia.height;
@@ -126,67 +139,110 @@ async function diff(page: Page, a: Buffer, b: Buffer) {
       c.width = w;
       c.height = h;
       (c.getContext('2d') as CanvasRenderingContext2D).putImageData(o, 0, 0);
-      return { ratio: n / (w * h), png: c.toDataURL('image/png').split(',')[1], size: `${w}x${h}` };
+      return {
+        ratio: n / (w * h),
+        png: c.toDataURL('image/png').split(',')[1],
+        size: `${w}x${h}`,
+      };
     },
     [a.toString('base64'), b.toString('base64')],
   );
 }
 
 for (const vp of VIEWPORTS) {
-  test.describe.serial(`visual ${vp.name}px`, () => {
-    test.describe.configure({ timeout: 180_000 });
-    let tolerance = MIN_TOLERANCE;
-    let controlWorst = 0;
-    let unstable = false;
-    let baseShots: Shots = {};
-    let candShots: Shots = {};
+  test.describe
+    .serial(`visual ${vp.name}px`, () => {
+      test.describe.configure({ timeout: 180_000 });
+      let tolerance = MIN_TOLERANCE;
+      let controlWorst = 0;
+      let unstable = false;
+      let baseShots: Shots = {};
+      let candShots: Shots = {};
 
-    test(`control: baseline vs baseline @${vp.name}`, async ({ browser, page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'ephemeral', 'ephemeral only (needs web-baseline)');
-      const [a, b] = [await capture(browser, BASELINE_URL, vp), await capture(browser, BASELINE_URL, vp)];
-      baseShots = a;
-      // candidate captured once per viewport; section tests below only diff
-      candShots = await capture(browser, (testInfo.project.use.baseURL as string) ?? 'http://localhost:3000', vp);
-      const rows: string[] = [];
-      for (const name of Object.keys(a)) {
-        if (!b[name]) continue;
-        const r = await diff(page, a[name], b[name]);
-        rows.push(`${name}=${r.ratio.toFixed(6)}`);
-        controlWorst = Math.max(controlWorst, r.ratio);
-        if (r.ratio > 0 && r.png) {
-          await testInfo.attach(`control-diff-${name}`, { body: Buffer.from(r.png, 'base64'), contentType: 'image/png' });
+      test(`control: baseline vs baseline @${vp.name}`, async ({
+        browser,
+        page,
+      }, testInfo) => {
+        test.skip(
+          testInfo.project.name !== 'ephemeral',
+          'ephemeral only (needs web-baseline)',
+        );
+        const [a, b] = [
+          await capture(browser, BASELINE_URL, vp),
+          await capture(browser, BASELINE_URL, vp),
+        ];
+        baseShots = a;
+        // candidate captured once per viewport; section tests below only diff
+        candShots = await capture(
+          browser,
+          (testInfo.project.use.baseURL as string) ?? 'http://localhost:3000',
+          vp,
+        );
+        const rows: string[] = [];
+        for (const name of Object.keys(a)) {
+          if (!b[name]) continue;
+          const r = await diff(page, a[name], b[name]);
+          rows.push(`${name}=${r.ratio.toFixed(6)}`);
+          controlWorst = Math.max(controlWorst, r.ratio);
+          if (r.ratio > 0 && r.png) {
+            await testInfo.attach(`control-diff-${name}`, {
+              body: Buffer.from(r.png, 'base64'),
+              contentType: 'image/png',
+            });
+          }
         }
-      }
-      unstable = vp.mobile && controlWorst > MOBILE_CONTROL_MAX;
-      tolerance = Math.max(controlWorst * CONTROL_FACTOR, MIN_TOLERANCE);
-      await testInfo.attach('control-summary', {
-        body: `viewport=${vp.name} controlWorst=${controlWorst} tolerance=${tolerance} unstable=${unstable}\n${rows.join('\n')}`,
-        contentType: 'text/plain',
+        unstable = vp.mobile && controlWorst > MOBILE_CONTROL_MAX;
+        tolerance = Math.max(controlWorst * CONTROL_FACTOR, MIN_TOLERANCE);
+        await testInfo.attach('control-summary', {
+          body: `viewport=${vp.name} controlWorst=${controlWorst} tolerance=${tolerance} unstable=${unstable}\n${rows.join('\n')}`,
+          contentType: 'text/plain',
+        });
+        expect(Object.keys(a).length, 'sections captured').toBeGreaterThan(0);
+        if (!vp.mobile) {
+          // desktop/tablet were pixel-identical in EOB-204; a noisy control means the harness is broken
+          expect(
+            controlWorst,
+            `control must be stable on desktop/tablet: ${rows.join(' ')}`,
+          ).toBeLessThanOrEqual(0.01);
+        }
       });
-      expect(Object.keys(a).length, 'sections captured').toBeGreaterThan(0);
-      if (!vp.mobile) {
-        // desktop/tablet were pixel-identical in EOB-204; a noisy control means the harness is broken
-        expect(controlWorst, `control must be stable on desktop/tablet: ${rows.join(' ')}`).toBeLessThanOrEqual(0.01);
+
+      for (const name of Object.keys(SECTIONS)) {
+        test(`${name} @${vp.name}: web vs web-baseline`, async ({
+          browser,
+          page,
+        }, testInfo) => {
+          test.skip(
+            testInfo.project.name !== 'ephemeral',
+            'ephemeral only (needs web-baseline)',
+          );
+          test.skip(
+            unstable,
+            `NOT VERIFIED: mobile control unstable (worst ${controlWorst}); sub-pixel noise per EOB-204, needs human review`,
+          );
+          const cand = candShots;
+          const base = baseShots[name];
+          expect(base, 'baseline capture from control').toBeTruthy();
+          expect(cand[name], `section ${name} present in web`).toBeTruthy();
+          const r = await diff(page, base, cand[name]);
+          await testInfo.attach('baseline', {
+            body: base,
+            contentType: 'image/png',
+          });
+          await testInfo.attach('candidate', {
+            body: cand[name],
+            contentType: 'image/png',
+          });
+          if (r.png)
+            await testInfo.attach('diff', {
+              body: Buffer.from(r.png, 'base64'),
+              contentType: 'image/png',
+            });
+          expect(
+            r.ratio,
+            `diff ratio ${r.ratio} (${r.size}) vs tolerance ${tolerance} (control ${controlWorst})`,
+          ).toBeLessThanOrEqual(tolerance);
+        });
       }
     });
-
-    for (const name of Object.keys(SECTIONS)) {
-      test(`${name} @${vp.name}: web vs web-baseline`, async ({ browser, page }, testInfo) => {
-        test.skip(testInfo.project.name !== 'ephemeral', 'ephemeral only (needs web-baseline)');
-        test.skip(
-          unstable,
-          `NOT VERIFIED: mobile control unstable (worst ${controlWorst}); sub-pixel noise per EOB-204, needs human review`,
-        );
-        const cand = candShots;
-        const base = baseShots[name];
-        expect(base, 'baseline capture from control').toBeTruthy();
-        expect(cand[name], `section ${name} present in web`).toBeTruthy();
-        const r = await diff(page, base, cand[name]);
-        await testInfo.attach('baseline', { body: base, contentType: 'image/png' });
-        await testInfo.attach('candidate', { body: cand[name], contentType: 'image/png' });
-        if (r.png) await testInfo.attach('diff', { body: Buffer.from(r.png, 'base64'), contentType: 'image/png' });
-        expect(r.ratio, `diff ratio ${r.ratio} (${r.size}) vs tolerance ${tolerance} (control ${controlWorst})`).toBeLessThanOrEqual(tolerance);
-      });
-    }
-  });
 }

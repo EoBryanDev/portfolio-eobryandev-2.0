@@ -22,7 +22,7 @@ QA tasks are sized to fit 20 minutes (DECISION D-210-5 in design.md, approved 20
 - [x] EOB-243 E2E of the five sections of the migrated site: Hero, PersonaWords, Tech Stack, Career and Projects visible with their texts, links and images; scroll and entrance animations run; no `console.error`, `pageerror` or failed request, on desktop and mobile viewports (qa)
 - [x] EOB-301 Header and health checks: `/healthz` and `/readyz` body and `no-store`; SR-HDR-2 headers and the ADR 0013 report-only CSP on `/`; no `X-Powered-By` on `/` and `/_next/image`; no `*.js.map` served; `securitypolicyviolation` events written to a report artifact (qa)
 - [x] EOB-302 Visual regression `web` vs `web-baseline` per section and viewport with masks and a baseline-vs-baseline control run that sets the tolerance; diffs uploaded (qa)
-- [x] EOB-237 Production smoke suite in the `production` project (GET only): sections render, health endpoints, headers, `/_next/image` 200 `image/webp`, optimizer negatives N-1..N-3 from docs/qa/eob-204-test-plan.md, and a 1 s probe loop script on `/` for the rollout window (qa)
+- [x] EOB-237 Production smoke suite in the `production` project (GET only): sections render, health endpoints, headers, `/_next/image` 200 `image/webp`, optimizer negatives N-1..N-3 from docs/qa/eob-204-test-plan.md (qa). The 1 s probe loop script and the deployed-versus-pushed digest check belong to EOB-306/EOB-307
 
 ## 5. Release / infra (tracked in Linear, executed after the story and feature PRs are merged; not part of this change's checklist)
 
@@ -31,7 +31,7 @@ Order per design.md D7, as decided by the owner on 2026-11-28 (D-210-1 = A, two-
 - EOB-303 Owner prerequisites before step 1: environment `production-gitops` with the rotated fine-grained `INFRA_PAT` and the old secret deleted (SEC-007), secret scanning push protection, Dependabot alerts, required checks on the feature branch and `main` (devops, owner action)
 - EOB-308 Cybersec closure of SEC-009, SEC-010 and SEC-014 with the CI evidence of threat model section 11; the Cybersec gate precedes step 1 (security)
 - EOB-304 Step 1: the owner merges feature EOB-195 into `main` (production gate); `web-deploy.yml` pushes the image and bumps the digest under the current manifests (devops)
-- EOB-306 Production smoke part 1 with the probe loop during the step 1 rollout; report linked in Linear (qa)
+- EOB-306 Production smoke part 1: write the 1 s probe loop script for `/` and run it during the step 1 rollout, plus the deployed-versus-pushed digest check; report linked in Linear (qa)
 - EOB-222 `portfolio-web` hardened manifests in `oci-infra` (`web.yaml`, `flags.yaml`, `middleware.yaml`; SR-K8S-1/2, probes `/healthz`/`/readyz`, emptyDirs, `preStop` sleep, `IfNotPresent` by digest, own ServiceAccount); PR validated by `kustomize build`, schema and Trivy config, merged only at step 2 (platform)
 - EOB-305 Step 2: deploy of the hardened manifests after the infra gate and the production gate (merge of the EOB-222 PR, Argo CD rollout, rollback plan confirmed) (platform)
 - EOB-307 Production smoke part 2 with the probe loop during the step 2 rollout, plus pod spec checks (securityContext, limits, probes, SA token off, running digest equals the pushed digest) (qa)
