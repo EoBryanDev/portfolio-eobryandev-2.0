@@ -51,7 +51,7 @@ The web SHALL read `FEATURE_STORY_SECTION` and `FEATURE_CONTENT_API` from the se
 - **AND** the client bundle contains no `FEATURE_` value
 
 ### Requirement: Zero-downtime rollout under hardened pod settings
-In production the `portfolio-web` pod SHALL run the new image with `runAsNonRoot: true`, `runAsUser: 1001`, `allowPrivilegeEscalation: false`, all capabilities dropped, `RuntimeDefault` seccomp, `readOnlyRootFilesystem: true` with emptyDirs for `/tmp` and the Next cache, `automountServiceAccountToken: false`, CPU/memory/ephemeral-storage limits per NFR-C3, readiness on `/readyz` and liveness on `/healthz`, and every rollout MUST keep serving with `maxUnavailable: 0`.
+In production the `portfolio-web` pod SHALL run the new image with `runAsNonRoot: true`, `runAsUser: 1001`, `allowPrivilegeEscalation: false`, all capabilities dropped, `RuntimeDefault` seccomp, `readOnlyRootFilesystem: true` with emptyDirs for `/tmp` and the Next cache, `automountServiceAccountToken: false`, CPU/memory/ephemeral-storage limits per NFR-C3, readiness on `/readyz`, liveness on `/healthz` and a native `preStop` sleep action (no exec hooks), and every rollout MUST keep serving with `maxUnavailable: 0`. The new image SHALL reach production first under the current manifests and the hardened manifests SHALL follow as a separate gated step.
 
 #### Scenario: Hardened pod serves the new image
 - **GIVEN** the new image and the hardened manifests are synced by Argo

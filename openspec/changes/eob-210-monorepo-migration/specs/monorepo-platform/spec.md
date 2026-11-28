@@ -23,7 +23,7 @@ The workspace SHALL install with `--frozen-lockfile`, MUST allow install scripts
 - **THEN** the script is not executed
 
 ### Requirement: Pull request CI runs affected tasks and security scans without secrets
-A `ci.yml` workflow SHALL run on `pull_request` (never `pull_request_target`) with top-level `permissions: contents: read`, no secrets, and actions pinned by commit SHA; it MUST run lint, typecheck, tests and build for the packages affected by the change, the dependency scan (fail on high/critical production advisories, fail on critical dev advisories), SAST, secret scanning with gitleaks, and the IaC scan of the Dockerfile, and any failure MUST block the merge.
+A `ci.yml` workflow SHALL run on `pull_request` (never `pull_request_target`) with top-level `permissions: contents: read`, no secrets, and actions pinned by commit SHA; it MUST run lint, typecheck, tests and build for the packages affected by the change, the dependency scan (fail on high/critical production advisories, fail on critical dev advisories), SAST with CodeQL, secret scanning with gitleaks, and the IaC scan of the Dockerfile, and any failure MUST block the merge.
 
 #### Scenario: A finding blocks the pull request
 - **GIVEN** a pull request that introduces a committed secret, a high SAST finding or a high production advisory
@@ -51,12 +51,12 @@ The web deploy workflow SHALL trigger on push to `main` only for changes under `
 - **THEN** `web-deploy.yml` does not run
 
 ### Requirement: The web image is hardened and scanned
-The web image SHALL be built from the repo root with `turbo prune web --docker` for `linux/arm64`, on a Node 24 base pinned by digest, MUST run as non-root uid 1001, MUST NOT contain npm, corepack or yarn in the runner stage, MUST contain the `@img/sharp-linux-arm64` binary, MUST be scanned by Trivy (fail on fixable high/critical) with a CycloneDX SBOM attached, and MUST be pushed only with its short git SHA tag (no `:latest`).
+The web image SHALL be built from the repo root with `turbo prune web --docker` for `linux/arm64`, with a Node 24 builder and a distroless `nodejs24` runner both pinned by digest, MUST run as non-root uid 1001, MUST NOT contain a shell, npm, corepack or yarn in the runner stage, MUST contain the `@img/sharp-linux-arm64` binary, MUST be scanned by Trivy (fail on fixable high/critical) with a CycloneDX SBOM attached, and MUST be pushed only with its short git SHA tag (no `:latest`).
 
 #### Scenario: Runner stage has no package managers
 - **GIVEN** the web image built by CI
 - **WHEN** its filesystem is inspected
-- **THEN** no `npm`, `npx`, `corepack`, `yarn` or `yarnpkg` binary or module directory exists
+- **THEN** no `npm`, `npx`, `corepack`, `yarn` or `yarnpkg` binary or module directory and no `/bin/sh` exists
 - **AND** the image user is uid 1001 and the Node major version is 24
 
 #### Scenario: Image scan gates the build
