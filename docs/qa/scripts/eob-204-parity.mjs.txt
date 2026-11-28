@@ -9,13 +9,16 @@ import { PNG } from 'pngjs';
 
 const [BASE, CAND, OUT] = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
-const VIEWPORTS = [
+const ALL_VIEWPORTS = [
   { name: 'desk1280', w: 1280, h: 800 },
   { name: 'desk1920', w: 1920, h: 1080 },
   { name: 'tab768', w: 768, h: 1024 },
   { name: 'mob390', w: 390, h: 844, mobile: true },
   { name: 'mob360', w: 360, h: 800, mobile: true },
 ];
+const ONLY = process.env.ONLY_VP ? process.env.ONLY_VP.split(',') : null;
+const REDUCED = process.env.REDUCED === '1';
+const VIEWPORTS = ONLY ? ALL_VIEWPORTS.filter((v) => ONLY.includes(v.name)) : ALL_VIEWPORTS;
 const SECTIONS = {
   hero: 'main section:nth-of-type(1)',
   persona: 'main section:nth-of-type(2)',
@@ -33,7 +36,7 @@ async function collect(browser, url, vp, opts = {}) {
     viewport: { width: vp.w, height: vp.h },
     hasTouch: !!vp.mobile, isMobile: !!vp.mobile,
     deviceScaleFactor: 1,
-    reducedMotion: opts.reduced ? 'reduce' : 'no-preference',
+    reducedMotion: opts.reduced || REDUCED ? 'reduce' : 'no-preference',
     javaScriptEnabled: opts.js !== false,
   });
   const page = await ctx.newPage();
@@ -70,9 +73,15 @@ async function run(browser, url, vp) {
   for (const [k, sel] of Object.entries(SECTIONS)) {
     const el = page.locator(sel).first();
     if (!(await el.count())) { texts[k] = null; continue; }
-    await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(3000);
+    if (process.env.STABLE === '1') {
+      // deterministic: land at the section bottom (so scrubbed reveals are complete), nudge, let scrub tweens settle
+      await page.evaluate((q) => { const e = document.querySelector(q) ?? document.querySelectorAll('main section')[q === 'main section:nth-of-type(1)' ? 0 : 1]; const r = e.getBoundingClientRect(); window.scrollTo(0, Math.max(0, window.scrollY + r.bottom - window.innerHeight + 1)); }, sel);
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.scrollBy(0, 1)); await page.waitForTimeout(1500);
+      await page.evaluate(() => window.scrollBy(0, -1)); await page.waitForTimeout(4000);
+    } else { await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(3000); }
     texts[k] = await el.innerText();
-    const f = path.join(OUT, `${vp.name}-${url.endsWith('3001') ? 'base' : 'cand'}-${k}.png`);
+    const f = path.join(OUT, `${vp.name}-${url === BASE ? 'base' : 'cand'}-${k}.png`);
     await el.screenshot({ path: f, animations: 'disabled', caret: 'hide' }).catch(() => {});
     shots[k] = f;
   }
@@ -84,7 +93,7 @@ async function run(browser, url, vp) {
     await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(700);
     pinMetrics.push(await page.evaluate(() => [...document.querySelectorAll('.pin-spacer')].map((e) => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])));
   }
-  const shotF = path.join(OUT, `${vp.name}-${url.endsWith('3001') ? 'base' : 'cand'}-full.png`);
+  const shotF = path.join(OUT, `${vp.name}-${url === BASE ? 'base' : 'cand'}-full.png`);
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
   await page.screenshot({ path: shotF, fullPage: true, animations: 'disabled' });
   shots.full = shotF;
@@ -103,8 +112,14 @@ function diff(fa, fb, fd) {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 for (const vp of VIEWPORTS) {
-  const b = await run(browser, BASE, vp);
-  const c = await run(browser, CAND, vp);
+  // fresh browser process per target when FRESH=1 (removes first-run vs second-run state differences)
+  const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const br1 = process.env.FRESH === '1' ? await launch() : browser;
+  const b = await run(br1, BASE, vp);
+  if (br1 !== browser) await br1.close();
+  const br2 = process.env.FRESH === '1' ? await launch() : browser;
+  const c = await run(br2, CAND, vp);
+  if (br2 !== browser) await br2.close();
   for (const k of [...Object.keys(SECTIONS), 'full']) {
     if (!b.shots[k] || !c.shots[k]) { log({ id: 'V-1', vp: vp.name, section: k, status: b.shots[k] === c.shots[k] ? 'n/a-both-missing' : 'MISSING-ONE' }); continue; }
     const r = diff(b.shots[k], c.shots[k], path.join(OUT, `${vp.name}-diff-${k}.png`));
@@ -117,6 +132,7 @@ for (const vp of VIEWPORTS) {
   log({ id: 'V-4', vp: vp.name, fonts: [b.fonts, c.fonts], base: b.m, cand: c.m });
 }
 
+if (ONLY) { await browser.close(); fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1)); process.exit(0); }
 // V-3 interactions at desktop
 for (const [label, url] of [['base', BASE], ['cand', CAND]]) {
   const { ctx, page, m } = await collect(browser, url, VIEWPORTS[0]);

@@ -69,6 +69,9 @@ Method: Playwright (library) vs baseline container (3001) and candidate (3002); 
 | V-canvas | PASS | particle canvas present and non-blank on candidate (12075 non-transparent px) |
 | 404 page | PASS | `/non-existent-path` 404 on both |
 
+### Mobile V-1 stabilization attempt (follow-up, 390 and 360)
+Four stabilization strategies were tried, each with a baseline-vs-baseline control and the 0.1 percent threshold kept, no real content masked: (1) `reducedMotion: reduce` (the site's GSAP code does not honor it; timeline still 1.7 %), (2) longer settle (3 s), (3) landing each section at its bottom, nudging scroll and waiting 7 s so scrubbed reveals finish, (4) a fresh browser process per target. In every variant the control still exceeds the threshold (timeline 2.4 to 3.6 %, projects 1.0 to 1.4 %, persona 0.3 to 0.5 %), and the candidate shows the same sections at the same magnitude (e.g. 360 timeline 5.5 % candidate vs 3.6 % control). The diff images show the text of timeline cards shifted by about 1 px (scrubbed GSAP/transform sub-pixel position), in a pattern that varies run to run and not by target. Result: mobile pixel parity cannot be stabilized with Playwright alone; V-1 mobile stays NOT VERIFIED. Non-pixel parity on mobile (text, links, images, document height, pin-spacer metrics, console/network) is equal. Options for a DECISION: freeze GSAP via a test hook in the app (product change, out of QA scope), or accept a human visual review of the 390/360 screenshots. Evidence: `docs/qa/evidence/parity-mobile-stabilized*.log`; the script supports `ONLY_VP`, `REDUCED`, `STABLE`, `FRESH` env switches.
+
 ### CI gate (R2 S1)
 | ID | Result | Evidence |
 |---|---|---|
