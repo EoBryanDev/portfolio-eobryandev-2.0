@@ -2,7 +2,7 @@ QA tasks are sized to fit 20 minutes (DECISION D-210-5 in design.md, approved 20
 
 ## 1. Workspace move
 
-- [ ] EOB-239 Move the app to `apps/web` with `git mv`; add root `turbo.json` (build, lint, test, typecheck), `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `tests/*`, `onlyBuiltDependencies` allowlist, `minimumReleaseAge: 1440`), root `biome.json` ignores, `packageManager` pnpm 10.27.0, `engines.node >=24`, `@types/node ^24`, `lucide-react` caret pin, `outputFileTracingRoot`/`turbopack.root`, SR-WEB-1 (`poweredByHeader: false`, no browser source maps, `allowedDevOrigins` dev-only); root `pnpm lint|test|typecheck|build` pass; verify docs/rules/versioning.md is already promoted (frontend)
+- [x] EOB-239 Move the app to `apps/web` with `git mv`; add root `turbo.json` (build, lint, test, typecheck), `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `tests/*`, `onlyBuiltDependencies` allowlist, `minimumReleaseAge: 1440`), root `biome.json` ignores, `packageManager` pnpm 10.27.0, `engines.node >=24`, `@types/node ^24`, `lucide-react` caret pin, `outputFileTracingRoot`/`turbopack.root`, SR-WEB-1 (`poweredByHeader: false`, no browser source maps, `allowedDevOrigins` dev-only); root `pnpm lint|test|typecheck|build` pass; verify docs/rules/versioning.md is already promoted (frontend)
 
 ## 2. Web app changes (parallel, after EOB-239)
 

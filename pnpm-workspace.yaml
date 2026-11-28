@@ -1,3 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests/*
+
+minimumReleaseAge: 1440
+
+# Explicit allowlist of packages whose install scripts may run. Starts empty;
+# add only packages whose script is required for the build (reviewed per PR).
+onlyBuiltDependencies: []
+
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
