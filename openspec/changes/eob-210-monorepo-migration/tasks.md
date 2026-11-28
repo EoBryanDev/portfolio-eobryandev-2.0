@@ -19,7 +19,7 @@ QA tasks are sized to fit 20 minutes (DECISION D-210-5 in design.md, approved 20
 
 ## 4. QA in the ephemeral environment
 
-- [ ] EOB-243 E2E of the five sections of the migrated site: Hero, PersonaWords, Tech Stack, Career and Projects visible with their texts, links and images; scroll and entrance animations run; no `console.error`, `pageerror` or failed request, on desktop and mobile viewports (qa)
+- [x] EOB-243 E2E of the five sections of the migrated site: Hero, PersonaWords, Tech Stack, Career and Projects visible with their texts, links and images; scroll and entrance animations run; no `console.error`, `pageerror` or failed request, on desktop and mobile viewports (qa)
 - [ ] EOB-301 Header and health checks: `/healthz` and `/readyz` body and `no-store`; SR-HDR-2 headers and the ADR 0013 report-only CSP on `/`; no `X-Powered-By` on `/` and `/_next/image`; no `*.js.map` served; `securitypolicyviolation` events written to a report artifact (qa)
 - [ ] EOB-302 Visual regression `web` vs `web-baseline` per section and viewport with masks and a baseline-vs-baseline control run that sets the tolerance; diffs uploaded (qa)
 - [ ] EOB-237 Production smoke suite in the `production` project (GET only): sections render, health endpoints, headers, `/_next/image` 200 `image/webp`, optimizer negatives N-1..N-3 from docs/qa/eob-204-test-plan.md, and a 1 s probe loop script on `/` for the rollout window (qa)
