@@ -57,6 +57,25 @@ jobs:
           tags: ${{ env.WEB_IMAGE }}
           cache-from: type=gha
 
+      # oci-infra is public: read production's newTag without secrets and pin its
+      # digest. Falls back to the default digest in the compose file on failure.
+      - name: Resolve production baseline image
+        run: |
+          tag=$(curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/eobryandev/oci-infra/main/k8s/apps/apps/portfolio/kustomization.yaml \
+            | sed -n 's/^[[:space:]]*newTag:[[:space:]]*"\{0,1\}\([0-9a-f]\{7,40\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -n1) || tag=""
+          digest=""
+          if [ -n "$tag" ]; then
+            digest=$(docker buildx imagetools inspect "ghcr.io/eobryandev/portfolio-web:${tag}" 2>/dev/null \
+              | sed -n 's/^Digest:[[:space:]]*\(sha256:[0-9a-f]\{64\}\)$/\1/p' | head -n1) || digest=""
+          fi
+          if [ -n "$digest" ]; then
+            echo "BASELINE_IMAGE=ghcr.io/eobryandev/portfolio-web@${digest}" >> "$GITHUB_ENV"
+            echo "Baseline: production tag ${tag} -> ${digest}"
+          else
+            echo "::warning::Could not resolve production baseline; using pinned default from compose.ephemeral.yaml"
+          fi
+
       - name: Validate compose file
         run: docker compose config --quiet
 
