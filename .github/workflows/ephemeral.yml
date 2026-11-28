@@ -69,8 +69,26 @@ jobs:
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3001/
 
-      - name: Run E2E suite (placeholder)
-        run: echo "Playwright suite is added by EOB-300 (tests/e2e); WEB_URL=http://127.0.0.1:3000 BASELINE_URL=http://127.0.0.1:3001"
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browser
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+
+      - name: Run E2E suite
+        env:
+          WEB_URL: http://127.0.0.1:3000
+          BASELINE_URL: http://127.0.0.1:3001
+        run: pnpm --filter e2e test:ephemeral
 
       - name: Collect compose logs
         if: always()
@@ -85,6 +103,17 @@ jobs:
         with:
           name: ephemeral-logs
           path: ${{ runner.temp }}/ephemeral/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload E2E report, traces and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ephemeral-e2e
+          path: |
+            tests/e2e/playwright-report/
+            tests/e2e/test-results/
           retention-days: 14
           if-no-files-found: ignore
 
