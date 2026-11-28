@@ -1,0 +1,176 @@
+// EOB-204 / EOB-240 visual and behavioral parity (baseline vs candidate).
+// Not part of the app build: run from a scratch dir that has `playwright`, `pixelmatch`, `pngjs` installed.
+// Usage: node eob-204-parity.mjs <baselineUrl> <candidateUrl> <outDir>
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium, devices } from 'playwright';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
+
+const [BASE, CAND, OUT] = process.argv.slice(2);
+fs.mkdirSync(OUT, { recursive: true });
+const ALL_VIEWPORTS = [
+  { name: 'desk1280', w: 1280, h: 800 },
+  { name: 'desk1920', w: 1920, h: 1080 },
+  { name: 'tab768', w: 768, h: 1024 },
+  { name: 'mob390', w: 390, h: 844, mobile: true },
+  { name: 'mob360', w: 360, h: 800, mobile: true },
+];
+const ONLY = process.env.ONLY_VP ? process.env.ONLY_VP.split(',') : null;
+const REDUCED = process.env.REDUCED === '1';
+const VIEWPORTS = ONLY ? ALL_VIEWPORTS.filter((v) => ONLY.includes(v.name)) : ALL_VIEWPORTS;
+const SECTIONS = {
+  hero: 'main section:nth-of-type(1)',
+  persona: 'main section:nth-of-type(2)',
+  tech: '#tech-stack',
+  timeline: '#timeline',
+  projects: '#projects',
+  footer: '#contact',
+};
+const MASK_CSS = 'canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}'; // masks: particle canvas, binary pattern, infinite hero marquee (time-based)
+const results = [];
+const log = (r) => { results.push(r); console.log(JSON.stringify(r)); };
+
+async function collect(browser, url, vp, opts = {}) {
+  const ctx = await browser.newContext({
+    viewport: { width: vp.w, height: vp.h },
+    hasTouch: !!vp.mobile, isMobile: !!vp.mobile,
+    deviceScaleFactor: 1,
+    reducedMotion: opts.reduced || REDUCED ? 'reduce' : 'no-preference',
+    javaScriptEnabled: opts.js !== false,
+  });
+  const page = await ctx.newPage();
+  const m = { console: [], pageerror: [], failed: [], bad: [] };
+  page.on('console', (x) => { if (['error', 'warning'].includes(x.type())) m.console.push(`${x.type()}: ${x.text()}`); });
+  page.on('pageerror', (e) => m.pageerror.push(String(e)));
+  page.on('requestfailed', (r) => m.failed.push(`${r.url()} ${r.failure()?.errorText}`));
+  page.on('response', (r) => { if (r.status() >= 400) m.bad.push(`${r.status()} ${r.url()}`); });
+  await page.goto(url, { waitUntil: 'networkidle' });
+  return { ctx, page, m };
+}
+
+async function run(browser, url, vp) {
+  const { ctx, page, m } = await collect(browser, url, vp);
+  await page.evaluate(() => document.fonts.ready);
+  const fonts = await page.evaluate(() => document.fonts.status);
+  // scripted scroll down and back (200px steps)
+  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y <= total; y += 200) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(60); }
+  for (let y = total; y >= 0; y -= 400) { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(40); }
+  await page.waitForTimeout(1500);
+  await page.addStyleTag({ content: MASK_CSS });
+  const info = await page.evaluate(() => ({
+    docH: document.documentElement.scrollHeight,
+    title: document.title,
+    desc: document.querySelector('meta[name=description]')?.content,
+    lang: document.documentElement.lang,
+    links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).sort(),
+    imgs: [...document.querySelectorAll('img[src]')].map((a) => a.getAttribute('src')).sort(),
+    canvasCount: document.querySelectorAll('canvas').length,
+    pins: [...document.querySelectorAll('.pin-spacer')].map((e) => Math.round(e.getBoundingClientRect().height)),
+  }));
+  const texts = {}; const shots = {};
+  for (const [k, sel] of Object.entries(SECTIONS)) {
+    const el = page.locator(sel).first();
+    if (!(await el.count())) { texts[k] = null; continue; }
+    if (process.env.STABLE === '1') {
+      // deterministic: land at the section bottom (so scrubbed reveals are complete), nudge, let scrub tweens settle
+      await page.evaluate((q) => { const e = document.querySelector(q) ?? document.querySelectorAll('main section')[q === 'main section:nth-of-type(1)' ? 0 : 1]; const r = e.getBoundingClientRect(); window.scrollTo(0, Math.max(0, window.scrollY + r.bottom - window.innerHeight + 1)); }, sel);
+      await page.waitForTimeout(1500);
+      await page.evaluate(() => window.scrollBy(0, 1)); await page.waitForTimeout(1500);
+      await page.evaluate(() => window.scrollBy(0, -1)); await page.waitForTimeout(4000);
+    } else { await el.scrollIntoViewIfNeeded(); await page.waitForTimeout(3000); }
+    texts[k] = await el.innerText();
+    const f = path.join(OUT, `${vp.name}-${url === BASE ? 'base' : 'cand'}-${k}.png`);
+    await el.screenshot({ path: f, animations: 'disabled', caret: 'hide' }).catch(() => {});
+    shots[k] = f;
+  }
+  // canvas non-blank check (before masking would be ideal; sample via toDataURL on a fresh load not needed here)
+  // pin positions at scroll fractions of persona section
+  const pinMetrics = [];
+  for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+    const y = Math.round((info.docH - vp.h) * frac);
+    await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(700);
+    pinMetrics.push(await page.evaluate(() => [...document.querySelectorAll('.pin-spacer')].map((e) => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])));
+  }
+  const shotF = path.join(OUT, `${vp.name}-${url === BASE ? 'base' : 'cand'}-full.png`);
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(800);
+  await page.screenshot({ path: shotF, fullPage: true, animations: 'disabled' });
+  shots.full = shotF;
+  await ctx.close();
+  return { info, texts, shots, m, fonts, pinMetrics };
+}
+
+function diff(fa, fb, fd) {
+  const a = PNG.sync.read(fs.readFileSync(fa)); const b = PNG.sync.read(fs.readFileSync(fb));
+  if (a.width !== b.width || a.height !== b.height) return { ratio: 1, note: `size ${a.width}x${a.height} vs ${b.width}x${b.height}` };
+  const d = new PNG({ width: a.width, height: a.height });
+  const n = pixelmatch(a.data, b.data, d.data, a.width, a.height, { threshold: 0.1 });
+  if (n > 0) fs.writeFileSync(fd, PNG.sync.write(d));
+  return { ratio: n / (a.width * a.height), px: n };
+}
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+for (const vp of VIEWPORTS) {
+  // fresh browser process per target when FRESH=1 (removes first-run vs second-run state differences)
+  const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const br1 = process.env.FRESH === '1' ? await launch() : browser;
+  const b = await run(br1, BASE, vp);
+  if (br1 !== browser) await br1.close();
+  const br2 = process.env.FRESH === '1' ? await launch() : browser;
+  const c = await run(br2, CAND, vp);
+  if (br2 !== browser) await br2.close();
+  for (const k of [...Object.keys(SECTIONS), 'full']) {
+    if (!b.shots[k] || !c.shots[k]) { log({ id: 'V-1', vp: vp.name, section: k, status: b.shots[k] === c.shots[k] ? 'n/a-both-missing' : 'MISSING-ONE' }); continue; }
+    const r = diff(b.shots[k], c.shots[k], path.join(OUT, `${vp.name}-diff-${k}.png`));
+    log({ id: 'V-1', vp: vp.name, section: k, ratio: +r.ratio.toFixed(6), note: r.note, status: r.ratio <= 0.001 ? 'PASS' : 'DIFF' });
+  }
+  const sameText = Object.keys(SECTIONS).filter((k) => b.texts[k] !== c.texts[k]);
+  log({ id: 'V-nonpixel', vp: vp.name, docH: [b.info.docH, c.info.docH], titleSame: b.info.title === c.info.title, descSame: b.info.desc === c.info.desc, langSame: b.info.lang === c.info.lang,
+    linksSame: JSON.stringify(b.info.links) === JSON.stringify(c.info.links), imgsSame: JSON.stringify(b.info.imgs) === JSON.stringify(c.info.imgs), textDiffSections: sameText, canvas: [b.info.canvasCount, c.info.canvasCount], pinsSpacer: [b.info.pins, c.info.pins] });
+  log({ id: 'V-2', vp: vp.name, pinSame: JSON.stringify(b.pinMetrics) === JSON.stringify(c.pinMetrics), base: b.pinMetrics, cand: c.pinMetrics });
+  log({ id: 'V-4', vp: vp.name, fonts: [b.fonts, c.fonts], base: b.m, cand: c.m });
+}
+
+if (ONLY) { await browser.close(); fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1)); process.exit(0); }
+// V-3 interactions at desktop
+for (const [label, url] of [['base', BASE], ['cand', CAND]]) {
+  const { ctx, page, m } = await collect(browser, url, VIEWPORTS[0]);
+  const r = { id: 'V-3', target: label, anchors: {} };
+  for (const a of ['#tech-stack', '#timeline', '#projects', '#contact']) {
+    await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+    await page.locator(`header nav a[href="${a}"]`).first().click(); await page.waitForTimeout(1500);
+    const top = await page.evaluate((s) => Math.round(document.querySelector(s)?.getBoundingClientRect().top ?? -9999), a);
+    r.anchors[a] = top;
+  }
+  await page.locator('#tech-stack').scrollIntoViewIfNeeded(); await page.waitForTimeout(1200);
+  const before = await page.locator('#tech-stack').innerText();
+  const btns = page.locator('#tech-stack button, #tech-stack [role=button], #tech-stack [aria-expanded]');
+  r.techButtons = await btns.count();
+  if (r.techButtons) { await btns.first().click(); await page.waitForTimeout(800); r.techChanged = before !== (await page.locator('#tech-stack').innerText()); }
+  await page.locator('#projects').scrollIntoViewIfNeeded(); await page.waitForTimeout(1200);
+  const card = page.locator('#projects article, #projects [class*=card], #projects li').first();
+  if (await card.count()) { await card.hover(); await page.waitForTimeout(600); r.hoverOk = true; }
+  r.externalLinks = await page.evaluate(() => [...document.querySelectorAll('a[href^=http]')].map((a) => [a.href, a.target, a.rel]));
+  r.errors = m;
+  log(r); await ctx.close();
+}
+// V-5 reduced motion, V-6 JS disabled
+for (const [label, url] of [['base', BASE], ['cand', CAND]]) {
+  const { ctx, page, m } = await collect(browser, url, VIEWPORTS[0], { reduced: true });
+  await page.waitForTimeout(1000);
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  log({ id: 'V-5', target: label, docH: h, errors: m }); await ctx.close();
+  const n = await collect(browser, url, VIEWPORTS[0], { js: false });
+  const body = await n.page.evaluate(() => document.body.innerText);
+  log({ id: 'V-6', target: label, bodyLen: body.length, h1: await n.page.locator('h1').first().innerText().catch(() => null), bodyHash: body.length }); await n.ctx.close();
+}
+// canvas non-blank sample (candidate)
+{
+  const { ctx, page } = await collect(browser, CAND, VIEWPORTS[0]);
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => { const c = document.querySelector('canvas'); if (!c) return null; const g = c.getContext('2d'); if (!g) return 'no2d'; const d = g.getImageData(0, 0, c.width, c.height).data; let nz = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) nz++; return { w: c.width, h: c.height, nonTransparent: nz }; });
+  log({ id: 'V-canvas', cand: r }); await ctx.close();
+}
+await browser.close();
+fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));
