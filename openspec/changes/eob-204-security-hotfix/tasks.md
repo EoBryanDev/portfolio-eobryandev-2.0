@@ -1,6 +1,6 @@
 ## 1. Upgrade
 
-- [ ] EOB-238 Upgrade next and eslint-config-next to 16.4.6 (exact), sharp to 0.35.6, postcss to 8.5.23 on the current single-app repo, and add the `audit` job (audit --prod --audit-level=high, lint, tests; read-only, no secrets; build-push needs it) to docker-deploy.yml (frontend)
+- [x] EOB-238 Upgrade next and eslint-config-next to 16.4.6 (exact), sharp to 0.35.6, postcss to 8.5.23 on the current single-app repo, and add the `audit` job (audit --prod --audit-level=high, lint, tests; read-only, no secrets; build-push needs it) to docker-deploy.yml (frontend)
 
 ## 2. Verification
 
