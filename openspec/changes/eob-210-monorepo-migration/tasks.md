@@ -6,7 +6,7 @@ QA tasks are sized to fit 20 minutes (DECISION D-210-5 in design.md, approved 20
 
 ## 2. Web app changes (parallel, after EOB-239)
 
-- [ ] EOB-241 Remove the unused `@splinetool/react-spline` from `apps/web` and the lockfile; lint, tests and build pass (frontend)
+- [x] EOB-241 Remove the unused `@splinetool/react-spline` from `apps/web` and the lockfile; lint, tests and build pass (frontend)
 - [ ] EOB-216 Add `/healthz` and `/readyz` route handlers (`{"status":"ok"}`, `no-store`, no dependencies), `src/lib/flags.ts` (server-only, runtime `FEATURE_*`, default off) with Vitest tests, SR-HDR-2 headers and the ADR 0013 `Content-Security-Policy-Report-Only` in `next.config.ts` (frontend)
 
 ## 3. Image and CI
