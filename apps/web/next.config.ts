@@ -3,6 +3,33 @@ import type { NextConfig } from 'next';
 
 const repoRoot = path.resolve(__dirname, '../..');
 
+// ADR 0013 (report-only until enforcement decision) and SR-HDR-2.
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+const securityHeaders = [
+  { key: 'Content-Security-Policy-Report-Only', value: csp },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=()',
+  },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+];
+
 const nextConfig: NextConfig = {
   // Self-host (K8s): gera .next/standalone com server.js + deps mínimas.
   // Vercel ignora este campo (usa o próprio runtime), então o deploy atual
@@ -14,6 +41,9 @@ const nextConfig: NextConfig = {
   // SR-WEB-1
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
   ...(process.env.NODE_ENV !== 'production' && {
     allowedDevOrigins: ['10.0.0.122'],
   }),
