@@ -100,7 +100,7 @@ Add one job `audit` to `.github/workflows/docker-deploy.yml`, required by `build
 
 Alternative rejected: `RUN pnpm audit` inside the Dockerfile builder stage (network-dependent layer, defeats build cache, ships audit behaviour inside the image recipe). Alternative rejected: a new PR workflow now (that is F1 SR-CI-7 scope with action pinning).
 
-The proposal's Impact lists only `package.json` and `pnpm-lock.yaml`; this adds `.github/workflows/docker-deploy.yml`. The PO should add it to EOB-238's scope or a sibling task (it is app-repo CI, not infrastructure, so no infra gate).
+The proposal's Impact and EOB-238's scope include `.github/workflows/docker-deploy.yml` (app-repo CI, not infrastructure, so no infra gate).
 
 ## Verification
 
@@ -119,7 +119,8 @@ Task EOB-240 (QA, with the developer's evidence from EOB-238):
 ## Risks / Trade-offs
 
 - [Transitive packages stay on vulnerable versions because they still satisfy their ranges (e.g. `source-map-js@1.2.1`)] -> explicit `pnpm update --depth Infinity` list in D1; audit gate fails otherwise; overrides as fallback.
-- [Sharp arm64 binary missing from the standalone output, optimizer returns 500 at runtime] -> step 5 and 6 of Verification run on the real arm64 image before merge.
+- [Sharp arm64 binary missing from the standalone output, optimizer returns 500 at runtime] -> before merge: the x64 image analogue of steps 5-6 plus static lockfile evidence (`sharp@0.35.6` resolves `@img/sharp-linux-arm64@0.35.6` and `@img/sharp-libvips-linux-arm64@1.3.5`); the real arm64 check runs on promotion in EOB-261 and the production smoke test (user decision, see Decisions recorded). Residual risk: a failure is first seen in production, and a rollback restores the RCE exposure, so a forward fix is preferred.
+- [The `needs: audit` gate does not actually block the push] -> before merge: workflow review and the audit command failing on the baseline lockfile (QA W-4b); the real blocking behavior is proven on the first run on `main` (EOB-261), because the pipeline only runs on push to `main` (user decision, see Decisions recorded).
 - [Hidden behavior change between 16.2 and 16.4 (scroll handler, RSC/prefetch changes) alters animations] -> visual parity with scroll-triggered animations; single-page site limits exposure.
 - [Next upgrade reminder (`experimental.agentUpgrade`, default `security`) interrupts a CI or agent `next build` when a future advisory hits 16.4.6] -> acceptable: it is a signal, not a silent failure. If it blocks CI builds, set `experimental.agentUpgrade: false` in a follow-up and rely on the audit gate (decision for F1).
 - [`lucide-react: "latest"` resolves a different version on a fresh lockfile refresh] -> do not run a global `pnpm update`; only the named packages move. `--frozen-lockfile` in CI and Docker.
@@ -131,15 +132,22 @@ Task EOB-240 (QA, with the developer's evidence from EOB-238):
 
 1. EOB-238 on its task branch: bumps per D1, audit job per D4, evidence for Verification 1-5.
 2. EOB-240: QA verification 1-7 on the story branch.
-3. EOB-260: PRs story -> feature -> main (user merges); Cybersec review on the PR (security impact); on merge, the workflow runs `audit` -> `build-push` (tag = short SHA) -> `bump-gitops`; production deploy gate, then `gitops-promote prod`.
+3. EOB-260: PRs story -> feature -> main (user merges); Cybersec review on the PR (security impact); on merge, the workflow runs `audit` -> `build-push` (tag = short SHA) -> `bump-gitops`; the production gate is the owner's merge of the feature PR into `main` (no `gitops-promote`).
 4. EOB-261: production smoke, alert watch, SEC-001 closure.
 
 **Rollback** (gated, minutes): revert the `chore: portfolio image <sha>` commit in `EoBryanDev/oci-infra` (`k8s/apps/apps/portfolio/kustomization.yaml` back to `newTag: c45646e`, the current production tag); Argo CD syncs the previous image. Code rollback, if needed afterwards: `git revert` of the hotfix merge on `main`. Note that rolling back restores the critical RCE exposure, so it is a last resort; the preferred path for a functional regression is a forward fix.
 
 **Always Free**: no change to build or runtime resources. Same runner (`ubuntu-24.04-arm`, free for public repos), one extra short job (~1 min) in the existing workflow, same base image, same pod requests/limits (NFR-C3), same single replica, no new cloud resources. Image size is expected to stay within +/- a few MB (sharp/libvips 1.3.5 binaries).
 
+## Decisions recorded
+
+User decisions of 2026-11-28 (reported by the orchestrator):
+- **Validation on promotion**: the arm64 sharp binary check (Verification 5-6 on the real linux/arm64 image) and the proof that `needs: audit` blocks a push (Verification 8) are validated on promotion, in EOB-261 and the production smoke test, not before merge. Reason: the pipeline only runs on push to `main`, and a PR/CI trigger is F1 scope (SR-CI-7). This deviates from ADR 0012's pre-merge ephemeral validation for this story only (noted in the ADR).
+- **Production gate**: the owner's merge of the feature PR into `main` is the production gate; the pipeline deploys on that merge (`audit` -> `build-push` -> `bump-gitops`), and `gitops-promote` is not used.
+- **D-HF-1 resolved as option A**: Node 20 stays in this hotfix; Node 24 moves with the monorepo (EOB-210 / EOB-242).
+
 ## Open Questions
 
-- **DECISION D-HF-1 (base image, user)**: the Dockerfile uses `node:20-bookworm-slim`; Node 20 reached end of life on 2026-04-30 and no longer receives security fixes. Options: (A, recommended) keep Node 20 in this hotfix to close the RCE fastest with the smallest change, and move to Node 24 LTS (pinned by digest) in F1's per-app Dockerfiles; (B) bump the base image to `node:24-bookworm-slim` in this hotfix (local dev already runs 24.12; Next requires >= 20.9), adding a runtime change to the verification scope. Either way it is not required for SEC-001.
-- **Alignment with PO (no user decision)**: spec and proposal say `next >= 16.4.1`; this design pins 16.4.6, which satisfies it. Proposal Impact should list `.github/workflows/docker-deploy.yml` (D4).
+- **DECISION D-HF-1 (base image, user; resolved as A, see Decisions recorded)**: the Dockerfile uses `node:20-bookworm-slim`; Node 20 reached end of life on 2026-04-30 and no longer receives security fixes. Options: (A, recommended) keep Node 20 in this hotfix to close the RCE fastest with the smallest change, and move to Node 24 LTS (pinned by digest) in F1's per-app Dockerfiles; (B) bump the base image to `node:24-bookworm-slim` in this hotfix (local dev already runs 24.12; Next requires >= 20.9), adding a runtime change to the verification scope. Either way it is not required for SEC-001.
+- **Alignment with PO (no user decision)**: spec and proposal say `next >= 16.4.1`; this design pins 16.4.6, which satisfies it. Proposal Impact lists `.github/workflows/docker-deploy.yml` (D4).
 - No advisory without a fix was found, so no SR-CI-8 exception is expected.

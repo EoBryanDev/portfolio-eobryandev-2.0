@@ -46,10 +46,10 @@ After the production deploy, the production smoke test SHALL pass and Cybersec M
 - **AND** Cybersec confirms the deployed versions and records SEC-001 closed
 
 ### Requirement: The hotfix deploys alone through the production gate
-The upgrade SHALL reach production through the PR chain and the production deploy gate, before any other epic change, and a rollback MUST be possible by reverting the image tag.
+The upgrade SHALL reach production through the PR chain and the production gate (the owner's merge of the feature PR into `main`), before any other epic change, and a rollback MUST be possible by reverting the image tag.
 
 #### Scenario: Hotfix is promoted alone
 - **GIVEN** the hotfix PRs are approved and merged by the user and the Cybersec gate is recorded
-- **WHEN** the production deploy gate is approved and `gitops-promote prod` runs
+- **WHEN** the production gate is approved and the user merges the feature PR into `main` (the pipeline then builds the image and bumps the tag in the infra repo)
 - **THEN** only the hotfix image is promoted and the deploy is verified healthy
 - **AND** a rollback is available as a gated git revert of the image tag
