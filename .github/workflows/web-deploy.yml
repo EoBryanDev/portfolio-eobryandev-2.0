@@ -68,6 +68,8 @@ jobs:
 
   image:
     needs: audit
+    # workflow_dispatch can target any branch; only main may build and push.
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
@@ -77,6 +79,7 @@ jobs:
 
   bump:
     needs: image
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production-gitops
