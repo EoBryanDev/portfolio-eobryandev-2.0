@@ -4,14 +4,14 @@ Cache-Control: public, max-age=14400, must-revalidate
 Content-Type: image/webp
 X-Nextjs-Cache: MISS
 Content-Length: 181414
-/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+<scratch>/o.bin
 X-Nextjs-Cache: HIT
 HTTP/1.1 200 OK
 Cache-Control: public, max-age=14400, must-revalidate
 Content-Type: image/webp
 X-Nextjs-Cache: MISS
 Content-Length: 473234
-/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+<scratch>/o.bin
 X-Nextjs-Cache: HIT
 R4
 200 image/png
@@ -36,14 +36,14 @@ Cache-Control: public, max-age=14400, must-revalidate
 Content-Type: image/webp
 X-Nextjs-Cache: MISS
 Content-Length: 181414
-/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+<scratch>/o.bin
 X-Nextjs-Cache: HIT
 HTTP/1.1 200 OK
 Cache-Control: public, max-age=14400, must-revalidate
 Content-Type: image/webp
 X-Nextjs-Cache: MISS
 Content-Length: 473234
-/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+<scratch>/o.bin
 X-Nextjs-Cache: HIT
 R4
 200 image/png

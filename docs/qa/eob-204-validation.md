@@ -7,7 +7,19 @@
 
 ## Verdict
 
-NOT VALIDATED. No check FAILED, but the story cannot be marked validated: the arm64 sharp binary (D-1..D-5, the core of R4 S1), the real `needs: audit` behavior (W-4) and part of V-1 (mobile pixel diffs, flaky) are NOT VERIFIED on this host. The EOB-240 item in tasks.md is therefore left unchecked.
+VALIDATED WITH ACCEPTED RISKS. No check FAILED. User decisions recorded 2026-11-28:
+1. The arm64 sharp binary (D-1..D-5) and the proof that `needs: audit` blocks the push (W-4) are verified on promotion (EOB-261 production smoke), not before the merge. Until then they are NOT VERIFIED, not PASS.
+2. Mobile pixel parity (390 and 360) is NOT VERIFIED: the baseline-vs-baseline control is also unstable (the site's GSAP ignores prefers-reduced-motion, see the stabilization attempts below). It is pending the owner's acceptance by human review of the 390/360 screenshots at PR merge. Non-pixel mobile parity is equal.
+The EOB-240 item is checked in tasks.md on that basis.
+
+### Evidence EOB-261 must collect (carries the NOT VERIFIED items)
+1. Main-run order: the `main` workflow run on the merge commit shows `audit` green and finished before `build-push` starts, then `bump-gitops` (G-4, W-4 equivalent; evidence that the gate precedes the push).
+2. Deployed tag equals the audited SHA, and the image digest is recorded (kustomization `newTag` = merge short SHA; `docker manifest inspect` / pulled digest).
+3. In the production arm64 image: sharp 0.35.6 loads (no `Could not load the "sharp" module`), `@img/sharp-linux-arm64` and `@img/sharp-libvips-linux-arm64` present, libvips version printed (D-3, D-5), next 16.4.6 (S-3), non-root uid 1001.
+4. Re-check that sharp 0.35.6, its arm64 binary and the libvips package were published and resolve for linux-arm64 (they were published only hours before the lockfile was locked).
+5. Production `/_next/image`: the real hero URL returns 200 `image/webp` or avif with a body (P-4, cache excluded), and N-1, N-2, N-3, N-6 (and ideally N-1..N-9) are rejected as in the container run (400, 400, 400, 404) (P-5).
+6. A fresh `pnpm audit --prod --audit-level=high` (exit 0) and `--json` on the deployed SHA on the day of the gate, dated, with pnpm version (S-1); advisories can appear after this report (run 2026-11-28 21:56 UTC).
+7. The remaining P-1..P-10 smoke, RB-1..RB-3 and the S-6 list for Cybersec.
 
 ## Results
 
@@ -92,7 +104,7 @@ Four stabilization strategies were tried, each with a baseline-vs-baseline contr
 | E-4 | PASS | validation done before the story PR merge |
 
 ## Findings / escalations
-1. DECISION: arm64 verification (D-1..D-5) must run on `ubuntu-24.04-arm` or an arm host (throwaway branch CI is a push, needs user approval); without it the story is not validated.
+1. DECISION: arm64 verification (D-1..D-5) must run on `ubuntu-24.04-arm` or an arm host (throwaway branch CI is a push, needs user approval). RESOLVED 2026-11-28: the user decided to verify arm64 and the push gate on promotion (EOB-261); see the verdict section.
 2. DECISION: mobile pixel flakiness policy (mask GSAP reveals or accept the noise floor); no playwright devDependency was added, the spec runs from a scratch dir. Adding `@playwright/test` would change package.json/lockfile and the audit surface.
 3. Pre-existing, not caused by the upgrade: image 380 MB > NFR-C7 300 MB; node:20 base EOL (D-HF-1); no `.dockerignore`; `x-powered-by` exposed.
 4. Behavior change: `/_next/image` returns 404 instead of 400 for nonexistent/traversal sources (still rejected).
