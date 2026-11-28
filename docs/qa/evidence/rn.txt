@@ -1,0 +1,64 @@
+== http://localhost:3002
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=14400, must-revalidate
+Content-Type: image/webp
+X-Nextjs-Cache: MISS
+Content-Length: 181414
+/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+X-Nextjs-Cache: HIT
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=14400, must-revalidate
+Content-Type: image/webp
+X-Nextjs-Cache: MISS
+Content-Length: 473234
+/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+X-Nextjs-Cache: HIT
+R4
+200 image/png
+N
+url=https%3A%2F%2Fexample.com%2Fa.png&w=640&q=75 400
+url=http%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data%2F&w=640&q=75 400
+url=%2F%2Fexample.com%2Fa.png&w=640&q=75 400
+url=%2Fhero-me.png&w=640&q=1 400
+url=%2Fhero-me.png&w=640&q=100 400
+url=%2Fhero-me.png&w=99999&q=75 400
+url=%2Fhero-me.png&w=1&q=75 400
+url=%2Fnonexistent.png&w=640&q=75 404
+ 400
+url=%2Fhero-me.png&url=%2Fhero-me.png&w=640&q=75 400
+url=%2Fhero-me.png%3Fx%3D1&w=640&q=75 400
+url=%2F..%2F..%2Fetc%2Fpasswd&w=640&q=75 404
+url=%2Fhero-me.png%2F..%2F..%2Fpackage.json&w=640&q=75 404
+url=%2Fnext.svg&w=640&q=75 400
+== http://localhost:3001
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=14400, must-revalidate
+Content-Type: image/webp
+X-Nextjs-Cache: MISS
+Content-Length: 181414
+/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+X-Nextjs-Cache: HIT
+HTTP/1.1 200 OK
+Cache-Control: public, max-age=14400, must-revalidate
+Content-Type: image/webp
+X-Nextjs-Cache: MISS
+Content-Length: 473234
+/tmp/claude-1000/-home-bryan-galaxy-zos-dev-claude-delivery-system/3ec73869-fcaf-4157-9ebe
+X-Nextjs-Cache: HIT
+R4
+200 image/png
+N
+url=https%3A%2F%2Fexample.com%2Fa.png&w=640&q=75 400
+url=http%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data%2F&w=640&q=75 400
+url=%2F%2Fexample.com%2Fa.png&w=640&q=75 400
+url=%2Fhero-me.png&w=640&q=1 400
+url=%2Fhero-me.png&w=640&q=100 400
+url=%2Fhero-me.png&w=99999&q=75 400
+url=%2Fhero-me.png&w=1&q=75 400
+url=%2Fnonexistent.png&w=640&q=75 400
+ 400
+url=%2Fhero-me.png&url=%2Fhero-me.png&w=640&q=75 400
+url=%2Fhero-me.png%3Fx%3D1&w=640&q=75 400
+url=%2F..%2F..%2Fetc%2Fpasswd&w=640&q=75 400
+url=%2Fhero-me.png%2F..%2F..%2Fpackage.json&w=640&q=75 400
+url=%2Fnext.svg&w=640&q=75 400
