@@ -26,7 +26,7 @@ QA tasks are sized to fit 20 minutes (DECISION D-210-5 in design.md, approved 20
 
 ## 5. Release / infra (tracked in Linear, executed after the story and feature PRs are merged; not part of this change's checklist)
 
-Order per design.md D7, pending DECISION D-210-1 (option A shown) and D-210-2.
+Order per design.md D7, as decided by the owner on 2026-11-28 (D-210-1 = A, two-step cutover; D-210-2 = A, EOB-195 merges into main right after this story).
 
 - EOB-303 Owner prerequisites before step 1: environment `production-gitops` with the rotated fine-grained `INFRA_PAT` and the old secret deleted (SEC-007), secret scanning push protection, Dependabot alerts, required checks on the feature branch and `main` (devops, owner action)
 - EOB-308 Cybersec closure of SEC-009, SEC-010 and SEC-014 with the CI evidence of threat model section 11; the Cybersec gate precedes step 1 (security)
