@@ -21,7 +21,40 @@ env:
   IMAGE_WEB: ghcr.io/eobryandev/portfolio-web
 
 jobs:
+  audit:
+    # Gate: bloqueia o build/push se houver advisory high/critical em producao.
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
   build-push:
+    needs: audit
     # ARM nativo (nodes do cluster são A1 ARM): build direto, sem QEMU.
     runs-on: ubuntu-24.04-arm
     outputs:
