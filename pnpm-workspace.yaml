@@ -1,3 +1,44 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests/*
+
+minimumReleaseAge: 1440
+# temporary, owner-approved exception 2026-11-28 (explicit list, no wildcard): sharp 0.35.6 is already in
+# production; remove after 2026-11-29 19:02 UTC
+minimumReleaseAgeExclude:
+  - sharp
+  - '@img/sharp-darwin-arm64'
+  - '@img/sharp-darwin-x64'
+  - '@img/sharp-freebsd-wasm32'
+  - '@img/sharp-libvips-darwin-arm64'
+  - '@img/sharp-libvips-darwin-x64'
+  - '@img/sharp-libvips-linux-arm'
+  - '@img/sharp-libvips-linux-arm64'
+  - '@img/sharp-libvips-linux-ppc64'
+  - '@img/sharp-libvips-linux-riscv64'
+  - '@img/sharp-libvips-linux-s390x'
+  - '@img/sharp-libvips-linux-x64'
+  - '@img/sharp-libvips-linuxmusl-arm64'
+  - '@img/sharp-libvips-linuxmusl-x64'
+  - '@img/sharp-linux-arm'
+  - '@img/sharp-linux-arm64'
+  - '@img/sharp-linux-ppc64'
+  - '@img/sharp-linux-riscv64'
+  - '@img/sharp-linux-s390x'
+  - '@img/sharp-linux-x64'
+  - '@img/sharp-linuxmusl-arm64'
+  - '@img/sharp-linuxmusl-x64'
+  - '@img/sharp-webcontainers-wasm32'
+  - '@img/sharp-wasm32'
+  - '@img/sharp-win32-arm64'
+  - '@img/sharp-win32-ia32'
+  - '@img/sharp-win32-x64'
+
+# Explicit allowlist of packages whose install scripts may run. Starts empty;
+# add only packages whose script is required for the build (reviewed per PR).
+onlyBuiltDependencies: []
+
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver

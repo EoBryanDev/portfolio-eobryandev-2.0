@@ -102,6 +102,7 @@ Owner decisions of 2026-11-28 (also recorded as Linear comments by the orchestra
 - **D-210-3 Runner base = A.** `gcr.io/distroless/nodejs24` (Debian) pinned by digest for the runner stage; the builder stays on `node:24-*-slim` by digest. `preStop` uses the native Kubernetes `sleep` action, with no shell and no exec hooks. Rejected: B (`node:24-slim` with the package managers deleted; shell present, more OS findings).
 - **D-210-4 SAST = A (CodeQL)**, the default unless the owner objects at the proposal gate. Rejected: B (Semgrep CE; revisit if SR-API-6 custom rules for apps/api cannot be expressed in CodeQL or Biome).
 - **D-210-5 QA task sizing: splits approved.** EOB-213 -> EOB-213 + scaffold task; EOB-243 -> E2E + headers/health/CSP + visual regression; EOB-237 = suite authoring, with the two production runs as separate release tasks; the 30-minute alert watches belong to DevOps. The PO creates the Linear tasks and owns tasks.md.
+- **Owner exception 2026-11-28 (EOB-239):** `minimumReleaseAgeExclude` lists `sharp` and its `@img/*` packages one by one (no wildcard) so the lockfile keeps sharp 0.35.6 (libvips 1.3.5), already in production. Temporary: remove after 2026-11-29 19:02 UTC.
 
 No new ADR: D-210-1/2 are delivery sequencing for this story, D-210-3 applies SEC-014 inside the Docker defaults, D-210-4 picks one of the SR-CI-4 options. The overview (section 8) reflects D-210-3 and D-210-4.
 
