@@ -58,7 +58,7 @@ function trackProblems(page: Page): string[] {
 
 for (const vp of VIEWPORTS) {
   test.describe(`sections @ ${vp.name}`, () => {
-    test.beforeEach((_fixtures, testInfo) => {
+    test.beforeEach(({ page: _page }, testInfo) => {
       test.skip(testInfo.project.name !== 'ephemeral', 'ephemeral only');
     });
     test.use({ viewport: { width: vp.width, height: vp.height } });
