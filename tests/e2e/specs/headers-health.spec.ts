@@ -22,7 +22,6 @@ const ADR_0013_CSP = [
   "base-uri 'self'",
   "form-action 'none'",
   "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
 ].join('; ');
 
 test.describe('health endpoints', () => {

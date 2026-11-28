@@ -16,9 +16,9 @@ img-src 'self' data: blob:;
 font-src 'self';
 connect-src 'self';
 object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';
-upgrade-insecure-requests
 ```
 - It starts as `Content-Security-Policy-Report-Only`, validated in the ephemeral environment (ADR 0012) and then for a short period in production, and is then enforced.
+- Note 2026-11-28: `upgrade-insecure-requests` was removed from the Report-Only value because browsers ignore it there and log a console error on every page load. It is part of the enforcing policy and is added back at the enforcement step.
 - Other headers (SR-HDR-2): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`, `poweredByHeader: false`. HSTS is set at Cloudflare (SEC-013).
 - The unused dependency `@splinetool/react-spline` (not imported anywhere in `src/`) is removed, so no Spline CSP exceptions are needed.
 

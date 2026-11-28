@@ -15,7 +15,6 @@ const csp = [
   "base-uri 'self'",
   "form-action 'none'",
   "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
 ].join('; ');
 
 const securityHeaders = [
