@@ -19,6 +19,13 @@ on:
 
 permissions: {}
 
+# Serialise whole runs so an older run cannot bump after a newer one. GitHub keeps one running
+# and only the latest pending run per group; a skipped intermediate run is fine because the
+# bump always carries the digest built from the latest main.
+concurrency:
+  group: web-deploy-main
+  cancel-in-progress: false
+
 env:
   IMAGE: ghcr.io/eobryandev/portfolio-web
   # registry.k8s.io/kustomize/kustomize v5.8.1, pinned by digest (no third-party action).
@@ -61,6 +68,8 @@ jobs:
 
   image:
     needs: audit
+    # workflow_dispatch can target any branch; only main may build and push.
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       packages: write
@@ -70,6 +79,7 @@ jobs:
 
   bump:
     needs: image
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production-gitops
@@ -100,12 +110,21 @@ jobs:
             "$KUSTOMIZE_IMAGE" edit set image "$IMAGE=$IMAGE@$DIGEST"
 
       - name: Assert the diff touches only the portfolio kustomization
+        id: assert
         working-directory: infra
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
         run: |
           set -euo pipefail
           changed="$(git diff --name-only)"
           if [ -z "$changed" ]; then
-            echo "::error::no change produced; digest already set or entry missing"
+            # Empty diff: fine only if the kustomization already pins this exact digest (re-run).
+            if grep -qF -- "$IMAGE@$DIGEST" "$KUSTOMIZATION"; then
+              echo "::notice::already at $DIGEST"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::no change produced and digest not present; image entry missing?"
             exit 1
           fi
           if [ "$changed" != "$KUSTOMIZATION" ]; then
@@ -115,6 +134,7 @@ jobs:
           git diff -- "$KUSTOMIZATION"
 
       - name: Commit and push
+        if: steps.assert.outputs.skip != 'true'
         working-directory: infra
         env:
           TAG: ${{ needs.image.outputs.tag }}
