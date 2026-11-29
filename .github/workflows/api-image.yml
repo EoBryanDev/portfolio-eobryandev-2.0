@@ -138,6 +138,38 @@ jobs:
           fi
           echo "runtime checks passed: user=$user node=$nodev size=$size bytes"
 
+      - name: Check migrator entrypoint (present, exits 0 against postgres:17) (EOB-265)
+        env:
+          # postgres:17 pinned by digest, same digest as ci.yml and tests/e2e/compose.ephemeral.yaml
+          POSTGRES_IMAGE: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        run: |
+          # no shell in the image: the file list exported above is the evidence
+          grep -Eq '^app/dist/database/migrator/main\.js$' "$RUNNER_TEMP/reports/image-files.txt" \
+            || { echo "::error::dist/database/migrator/main.js is missing from the image"; exit 1; }
+          cid="$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^local/' | head -n1)"
+          test -n "$cid"
+          docker network create migrator-check > /dev/null
+          trap 'docker logs migrator-pg > "$RUNNER_TEMP/reports/migrator-pg.log" 2>&1 || true; docker rm -f migrator-pg > /dev/null 2>&1 || true; docker network rm migrator-check > /dev/null 2>&1 || true' EXIT
+          # same init.sql as the ephemeral environment: both roles, limits, SR-DB-3 settings
+          docker run -d --name migrator-pg --network migrator-check \
+            -e POSTGRES_PASSWORD=ci-only-not-a-secret \
+            -v "$GITHUB_WORKSPACE/tests/e2e/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" \
+            --tmpfs /var/lib/postgresql/data "$POSTGRES_IMAGE" > /dev/null
+          for _ in $(seq 1 40); do
+            docker exec migrator-pg pg_isready -U postgres -d eobryandev-portifolio > /dev/null 2>&1 && break
+            sleep 1
+          done
+          docker exec migrator-pg pg_isready -U postgres -d eobryandev-portifolio
+          # distroless: entrypoint is node, so only the args (= CMD) are overridden, as in the K8s Job
+          run_migrator() {
+            docker run --rm --network migrator-check \
+              -e NODE_ENV=production -e OTEL_SDK_DISABLED=true -e SEED_PROFILE=ci \
+              -e 'DATABASE_URL=postgresql://eobryandev_portifolio_app:ephemeral-app-pw@migrator-pg:5432/eobryandev-portifolio?sslmode=disable' \
+              "$cid" --max-old-space-size=160 --import ./dist/observability/otel.js dist/database/migrator/main.js
+          }
+          run_migrator   # up on an empty database, must exit 0 (set -e)
+          run_migrator   # up again, idempotent, must exit 0
+
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
