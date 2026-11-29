@@ -14,7 +14,7 @@ Backend part of stories EOB-230, EOB-231, EOB-232, EOB-233, EOB-234 in one chang
 
 ## 3. G2 - Wiring and end-to-end contract (last, after all G1 tasks are merged)
 
-- [ ] EOB-340 `AppModule` imports `CareerModule`, `TechStackModule`, `ProjectsModule`, `StoryPassagesModule`, `HeroModule`; route-coverage integration spec (every non-health path of `openapi.yaml` answers 200 schema-valid through `AppModule` on the seeded DB, HEAD and 304 included); `app.spec.ts` / module-boundary test still prove no migrator/seed import; `tests/e2e/api/api.spec.ts` adds the five content paths (200 + schema with the `ci` seed, `Cache-Control`, strong `ETag`, 304, HEAD, 400 version); ephemeral run green; `openspec validate --strict` (backend, qa)
+- [x] EOB-340 `AppModule` imports `CareerModule`, `TechStackModule`, `ProjectsModule`, `StoryPassagesModule`, `HeroModule`; route-coverage integration spec (every non-health path of `openapi.yaml` answers 200 schema-valid through `AppModule` on the seeded DB, HEAD and 304 included); `app.spec.ts` / module-boundary test still prove no migrator/seed import; `tests/e2e/api/api.spec.ts` adds the five content paths (200 + schema with the `ci` seed, `Cache-Control`, strong `ETag`, 304, HEAD, 400 version); ephemeral run green; `openspec validate --strict` (backend, qa)
 
 ## 4. Release (tracked in Linear, after the story and feature PRs; not part of this checklist)
 
