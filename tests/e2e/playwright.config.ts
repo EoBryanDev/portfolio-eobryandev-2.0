@@ -20,6 +20,12 @@ export default defineConfig({
       use: { baseURL: process.env.WEB_URL ?? 'http://localhost:3000' },
     },
     {
+      // API container (compose.ephemeral.yaml, 127.0.0.1:3002): request fixture, no browser.
+      name: 'api',
+      testDir: './api',
+      use: { baseURL: process.env.API_URL ?? 'http://127.0.0.1:3002' },
+    },
+    {
       name: 'production',
       use: { baseURL: process.env.PROD_URL ?? 'https://eobryandev.synit.top' },
     },

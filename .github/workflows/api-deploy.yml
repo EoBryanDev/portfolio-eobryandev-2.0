@@ -1,0 +1,192 @@
+name: API deploy (portfolio-api -> GitOps)
+
+# push to main -> audit -> build, scan and push :<sha> to OCIR (api-image.yml) -> bump the digest in oci-infra.
+# No :latest. Argo CD syncs the bump commit. Rollback = git revert of the bump commit in oci-infra.
+# portfolio-api only (the migrator image is EOB-221/265).
+# SAFE UNTIL EOB-228 LANDS: the bump job fails before changing anything when the API kustomization
+# (or its portfolio-api images[] entry) does not exist in oci-infra yet. Note that the image is
+# still built and pushed to OCIR first, which is harmless (:<sha> tag only; OCIR tags are mutable but nothing deploys from a tag, ADR 0014).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'docs/api/openapi.yaml'
+      - 'packages/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - 'package.json'
+      - '.github/workflows/api-deploy.yml'
+      - '.github/workflows/api-image.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+# Serialise whole runs so an older run cannot bump after a newer one. GitHub keeps one running
+# and only the latest pending run per group; a skipped intermediate run is fine because the
+# bump always carries the digest built from the latest main.
+concurrency:
+  group: api-deploy-main
+  cancel-in-progress: false
+
+env:
+  # registry.k8s.io/kustomize/kustomize v5.8.1, pinned by digest (no third-party action).
+  KUSTOMIZE_IMAGE: registry.k8s.io/kustomize/kustomize@sha256:899fcd3bc898160e62bcaf82932b0cb29ba38d16272353db2e7acbba82129429
+  KUSTOMIZATION: k8s/apps/apps/portfolio-api/kustomization.yaml
+
+jobs:
+  audit:
+    # Gate: nothing is built or pushed when this job fails.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Lint
+        run: pnpm turbo run lint --filter=api...
+
+      - name: Test
+        run: pnpm turbo run test --filter=api...
+
+  image:
+    needs: audit
+    # workflow_dispatch can target any branch; only main may build and push.
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/api-image.yml
+    with:
+      push: true
+      image-name: portfolio-api
+    # Explicit, no `secrets: inherit`; only this push call receives the OCIR credentials.
+    secrets:
+      OCIR_USERNAME: ${{ secrets.OCIR_USERNAME }}
+      OCIR_PASSWORD: ${{ secrets.OCIR_PASSWORD }}
+
+  bump:
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production-gitops
+    permissions: {}
+    concurrency:
+      group: gitops-portfolio
+      cancel-in-progress: false
+    env:
+      IMAGE: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/portfolio-api
+    steps:
+      - name: Checkout oci-infra (INFRA_PAT, this job only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: EoBryanDev/oci-infra
+          ref: main
+          token: ${{ secrets.INFRA_PAT }}
+          path: infra
+
+      - name: Preflight (fail clearly before changing anything)
+        run: |
+          set -euo pipefail
+          if [ -z "${{ vars.OCIR_REGISTRY }}" ] || [ -z "${{ vars.OCIR_NAMESPACE }}" ]; then
+            echo "::error::vars.OCIR_REGISTRY / vars.OCIR_NAMESPACE are not set (EOB-319)"
+            exit 1
+          fi
+          f="infra/$KUSTOMIZATION"
+          if [ ! -f "$f" ]; then
+            echo "::error::$KUSTOMIZATION does not exist in oci-infra yet; EOB-228 must be merged first. Nothing was changed."
+            exit 1
+          fi
+          if ! grep -Eq "^[[:space:]]*-?[[:space:]]*name:[[:space:]]*['\"]?${IMAGE}['\"]?[[:space:]]*$" "$f"; then
+            echo "::error::$KUSTOMIZATION has no images[] entry named $IMAGE (an entry would be created as an orphan). Nothing was changed."
+            exit 1
+          fi
+
+      - name: Set image digest (kustomize edit set image)
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::invalid or missing image digest"
+            exit 1
+          fi
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE/infra/$(dirname "$KUSTOMIZATION"):/work" -w /work \
+            "$KUSTOMIZE_IMAGE" edit set image "$IMAGE=$IMAGE@$DIGEST"
+
+      - name: Assert the diff touches only the portfolio-api kustomization
+        id: assert
+        working-directory: infra
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only)"
+          if [ -z "$changed" ]; then
+            # Empty diff: fine only if the kustomization already pins this exact digest (re-run).
+            # kustomize writes images[] entries as name/newName/digest (never "name@digest").
+            if awk -v img="$IMAGE" -v want="$DIGEST" '
+                function flush() { if (name == img && dig == want) found = 1; name = ""; dig = "" }
+                function val(line, key,   v) {
+                  v = line; sub("^[[:space:]]*(-[[:space:]]+)?" key ":[[:space:]]*", "", v)
+                  gsub(/["'"'"'[:space:]]/, "", v); return v
+                }
+                /^[[:space:]]*-[[:space:]]/ { flush() }
+                /^[^[:space:]-]/ { flush() }
+                /^[[:space:]]*(-[[:space:]]+)?name:/ { name = val($0, "name") }
+                /^[[:space:]]*(-[[:space:]]+)?digest:/ { dig = val($0, "digest") }
+                END { flush(); exit !found }' "$KUSTOMIZATION"; then
+              echo "::notice::already at $DIGEST"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::no change produced and digest not present; image entry missing?"
+            exit 1
+          fi
+          if [ "$changed" != "$KUSTOMIZATION" ]; then
+            echo "::error::unexpected files changed: $changed"
+            exit 1
+          fi
+          git diff -- "$KUSTOMIZATION"
+
+      - name: Commit and push
+        if: steps.assert.outputs.skip != 'true'
+        working-directory: infra
+        env:
+          TAG: ${{ needs.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "portfolio-deploy[bot]"
+          git config user.email "portfolio-deploy[bot]@users.noreply.github.com"
+          git add -- "$KUSTOMIZATION"
+          git commit -m "chore: portfolio-api $TAG"
+          git pull --rebase origin main
+          # Re-assert after the rebase: only our commit may be ahead, touching one file.
+          files="$(git diff --name-only origin/main...HEAD)"
+          if [ "$files" != "$KUSTOMIZATION" ]; then
+            echo "::error::unexpected files in push: $files"
+            exit 1
+          fi
+          git push origin HEAD:main

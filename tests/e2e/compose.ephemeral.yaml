@@ -3,12 +3,11 @@
 #
 # Parameters (env vars, all optional):
 #   WEB_IMAGE       PR image, loaded locally by ephemeral.yml. Default: portfolio-web:pr
-#   BASELINE_IMAGE  current production image, pinned by digest. Default below is the
-#                   index digest of tag 34abed4 from oci-infra
-#                   k8s/apps/apps/portfolio/kustomization.yaml (newTag). ephemeral.yml
-#                   resolves the current newTag at run time and overrides this default;
-#                   bump this digest when production moves (local runs use it as is).
-#                   Pass BASELINE_IMAGE explicitly to override.
+#   BASELINE_IMAGE  production baseline, rebuilt by ephemeral.yml from the production
+#                   commit with the same Dockerfile (ADR 0014 pt 8, no registry pull).
+#                   Default: portfolio-web:baseline, loaded locally. Locally build it
+#                   with: docker buildx build -f apps/web/Dockerfile -t portfolio-web:baseline .
+#                   from a checkout of the production commit.
 #   WEB_PORT / BASELINE_PORT  host ports. Defaults 3000 / 3001.
 name: portfolio-ephemeral
 
@@ -48,21 +47,22 @@ services:
       timeout: 3s
       retries: 24
       start_period: 5s
-    # depends_on:            # extension points (EOB-195 API / Postgres)
+    # depends_on:            # extension points (Postgres)
     #   api: { condition: service_healthy }
 
   web-baseline:
     <<: *web-common
-    image: ${BASELINE_IMAGE:-ghcr.io/eobryandev/portfolio-web@sha256:1957197e99c0b82e9d13c899d8c982229307b6d9c70cdbc180946641b29233d7}
+    image: ${BASELINE_IMAGE:-portfolio-web:baseline}
+    pull_policy: never
     ports:
       - "${BASELINE_PORT:-3001}:3000"
     volumes:
-      - baseline-next-cache:/app/.next/cache
+      - baseline-next-cache:/app/apps/web/.next/cache
     healthcheck:
-      # The production image predates /readyz; production probes use "/" as well.
+      # The production commit may predate /readyz; production probes use "/" as well.
       test:
         - CMD
-        - node
+        - /nodejs/bin/node
         - -e
         - "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 5s
@@ -88,13 +88,45 @@ services:
   #   depends_on:
   #     postgres: { condition: service_healthy }
   #   restart: "no"
-  #
-  # api:
-  #   image: ${API_IMAGE:-portfolio-api:pr}
-  #   depends_on:
-  #     migrator: { condition: service_completed_successfully }
-  #   healthcheck:
-  #     test: [CMD, /nodejs/bin/node, -e, "fetch('http://127.0.0.1:4000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # API (EOB-214, ADR 0012): PR image, hardened like the production pod.
+  # Host port 3002 (3001 is the baseline web); the web does not depend on it yet.
+  api:
+    image: ${API_IMAGE:-portfolio-api:pr}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      HOST: 0.0.0.0
+      OTEL_SDK_DISABLED: "true"
+    ports:
+      - "127.0.0.1:${API_PORT:-3002}:3001"
+    cpus: 0.3
+    mem_limit: 256m
+    pids_limit: 128
+    restart: "no"
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
 
 volumes:
   web-next-cache:
