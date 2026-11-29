@@ -13,13 +13,19 @@ The deployed site SHALL use `next` and `eslint-config-next` at version 16.4.1 or
 - **AND** the locked versions are next >= 16.4.1, sharp >= 0.35.5 and postcss >= 8.5.18
 
 ### Requirement: The deploy workflow blocks images with high or critical advisories
-The deploy workflow SHALL run an `audit` job (production audit at high level, lint and tests, with read-only permissions and no secrets) and the image build and push MUST depend on it.
+The web deploy workflow (`.github/workflows/web-deploy.yml`, which replaces `docker-deploy.yml`) SHALL run an `audit` job (production audit at high level, lint and tests, with read-only permissions and no secrets) and the image build and push MUST depend on it. The built image MUST also pass a Trivy scan that fails on fixable high or critical findings before it is pushed.
 
 #### Scenario: Audit failure blocks the image push
 - **GIVEN** a push to `main` whose production dependencies have an open high or critical advisory
-- **WHEN** the deploy workflow runs
+- **WHEN** the web deploy workflow runs
 - **THEN** the `audit` job fails
 - **AND** the image build and push does not run
+
+#### Scenario: Image scan failure blocks the image push
+- **GIVEN** a push to `main` whose built web image has a fixable high or critical OS or library finding
+- **WHEN** the web deploy workflow scans the image with Trivy
+- **THEN** the scan step fails
+- **AND** the image is not pushed and the GitOps bump does not run
 
 ### Requirement: The upgrade causes no visible or behavioral change
 After the upgrade the site SHALL look and behave exactly as before, including every section, animation and image, and lint, tests and build MUST pass.
