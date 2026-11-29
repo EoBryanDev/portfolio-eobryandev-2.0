@@ -31,5 +31,5 @@ None.
 - Code: `apps/api/src/content/**`, `apps/api/src/http/problem.filter.ts`, `apps/api/src/configure-app.ts`, `apps/api/src/app.module.ts`, `apps/api/src/database/database-errors.ts`, `apps/api/src/testing/content-app.ts`, `tests/e2e/api/api.spec.ts`.
 - Contract: implements `docs/api/openapi.yaml` 1.0.0 unchanged.
 - Web: none (`FEATURE_CONTENT_API` stays off until EOB-218 / the web tasks).
-- Linear: backend TASKs EOB-223, EOB-224, EOB-225, EOB-226, EOB-229 are tracked in this change (re-parent EOB-224/225/226/229 to EOB-230 with a comment, as done for EOB-221); two new TASKs NEW-1 (foundation) and NEW-2 (wiring).
+- Linear: backend TASKs EOB-223, EOB-224, EOB-225, EOB-226, EOB-229 are tracked in this change (re-parent EOB-224/225/226/229 to EOB-230 with a comment, as done for EOB-221); two new TASKs EOB-339 (foundation) and EOB-340 (wiring).
 - Always Free: no new resource; same pod, same pool (max 5).

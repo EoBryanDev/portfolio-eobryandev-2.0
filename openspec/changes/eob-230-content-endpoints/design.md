@@ -44,7 +44,7 @@ src/content/
 - Repository ports are interfaces `I<Name>Repository` bound to a Symbol token in the module (`HERO_REPOSITORY`, ...), adapter injected with `@Inject(KYSELY_RO)` (and `TRANSACTION_RUNNER` for Hero).
 - Use case `execute(version: TApiVersion): Promise<I<X>V1Dto>`: calls the repository inside `withContentSpan`, selects the mapper from a `Record<TApiVersion, mapper>` (ADR 0010; only `'1'` today). Mappers are pure functions in the use-case file or `<x>.mapper.ts`, allowlisting the contract fields.
 - Controller: `@Controller()` + `@Version('1')` + `@Get('<path>')`, `@Req()`/`@Res()` and `sendContent(req, res, await useCase.execute('1'))`. `@Res()` is used so Nest never overrides the `304` status; exceptions still reach `ProblemFilter`.
-- Each `<X>Module` declares controller, use case and adapter and imports nothing: NEW-1 makes the read-only `DynamicModule` `global: true`, so its exports are injectable everywhere while `AppModule` stays its only importer. A content module must never call `DatabaseModule.forReadOnly()` itself (that would create a second pool).
+- Each `<X>Module` declares controller, use case and adapter and imports nothing: EOB-339 makes the read-only `DynamicModule` `global: true`, so its exports are injectable everywhere while `AppModule` stays its only importer. A content module must never call `DatabaseModule.forReadOnly()` itself (that would create a second pool).
 - Hand-written DTO interfaces mirror the contract schemas (`IHeroV1Dto`, `IEducationSummaryV1Dto`, `ICareerV1Dto`, `ICareerEntryV1Dto`, `ITechStackV1Dto`, `ITechCategoryV1Dto`, `ITechSkillV1Dto`, `IProjectsV1Dto`, `IProjectV1Dto`, `IStoryPassagesV1Dto`, `IStoryPassageV1Dto`, `IImageV1Dto`); EOB-244 may later replace them with generated types without changing behavior.
 
 ### D-230-2 Queries and transactions (schema.md 10A)
@@ -88,18 +88,18 @@ src/content/
 ### D-230-6 Tests
 - Unit (per resource, `*.spec.ts`, no DB): mapper allowlist and `null` rules, use case with a fake repository (`execute('1')` output valid against the contract schema via `expectValid`), Hero label with and without `endYear`, Hero `education: null`, Hero 404, span name/attributes/error status. Use cases at 100 % coverage (NFR-M1).
 - Contract (per resource, `<x>.contract.spec.ts`, style of `api-contract.spec.ts`): Nest testing module with the resource module and a fake repository, production `configureApp` chain, real HTTP; asserts `200` body against the schema, headers (`ETag` strong format `^"[A-Za-z0-9_-]{43}"$`, `Cache-Control`, `X-API-Version: 1`, `Vary`), `304` on matching `If-None-Match` (exact, `W/`-prefixed, list, `*`), `200` on non-matching, `HEAD` same headers and no body, `400` on `X-API-Version: 2`, repository throwing a `pg`-like `ECONNREFUSED`/`57P03`/pool-timeout error -> `503` with `Retry-After: 5`, `no-store`, body valid against `ServiceUnavailable` and containing none of the error message, host, port, SQLSTATE or `stack`.
-- Integration (per resource, `<x>.integration.spec.ts`, CI `postgres:17`): `startContentApp({ modules, seed: 'production' | 'ci' })` from `src/testing/content-app.ts` (NEW-1) creates a test DB, migrates and seeds as owner, starts the app as the read-only role. Asserts the response equals the mapping of `src/database/seed/data/production/*` (counts 1/3/3+19/5/0, order, `null`s, `period`, `YYYY-MM` dates under `TZ=America/Sao_Paulo` and `TZ=UTC`), payload <= 50 KB, ETag stable across two requests and changed after a seed change; `ci` profile for non-empty passages and image mapping; DB stopped (`startContentApp` with an unreachable URL) -> `503` within 1.5 s.
+- Integration (per resource, `<x>.integration.spec.ts`, CI `postgres:17`): `startContentApp({ modules, seed: 'production' | 'ci' })` from `src/testing/content-app.ts` (EOB-339) creates a test DB, migrates and seeds as owner, starts the app as the read-only role. Asserts the response equals the mapping of `src/database/seed/data/production/*` (counts 1/3/3+19/5/0, order, `null`s, `period`, `YYYY-MM` dates under `TZ=America/Sao_Paulo` and `TZ=UTC`), payload <= 50 KB, ETag stable across two requests and changed after a seed change; `ci` profile for non-empty passages and image mapping; DB stopped (`startContentApp` with an unreachable URL) -> `503` within 1.5 s.
 - Hero only (10A rule 6a): seed variants A/B run alternately in a loop while `/hero` is requested in a loop; every response has location and education of the same variant.
-- Route coverage (NEW-2): every non-health path of `openapi.yaml` is served by `AppModule` (200, schema-valid) on the seeded DB; `AppModule` still does not import migrator/seed (existing test).
-- Ephemeral (NEW-2): `tests/e2e/api/api.spec.ts` adds the five paths: 200 + schema, cache headers, 304, HEAD, 400 version, and the existing 405 matrix already covers them.
+- Route coverage (EOB-340): every non-health path of `openapi.yaml` is served by `AppModule` (200, schema-valid) on the seeded DB; `AppModule` still does not import migrator/seed (existing test).
+- Ephemeral (EOB-340): `tests/e2e/api/api.spec.ts` adds the five paths: 200 + schema, cache headers, 304, HEAD, 400 version, and the existing 405 matrix already covers them.
 
 ## Parallel execution plan
 
 | Group | Tasks | Files (owned) | Runs |
 |---|---|---|---|
-| G0 | NEW-1 | `configure-app.ts`, `http/problem.filter.ts` (+spec), `database/database-errors.ts` (+spec), `database/database.module.ts` (`global: true`), `content/shared/**`, `testing/content-app.ts` | first, alone; merged into the story branch before G1 starts |
+| G0 | EOB-339 | `configure-app.ts`, `http/problem.filter.ts` (+spec), `database/database-errors.ts` (+spec), `database/database.module.ts` (`global: true`), `content/shared/**`, `testing/content-app.ts` | first, alone; merged into the story branch before G1 starts |
 | G1 | EOB-223, EOB-224, EOB-225, EOB-226, EOB-229 | only `content/<resource>/**` of that task | in parallel, one worktree each, no shared file |
-| G2 | NEW-2 | `app.module.ts`, `app.spec.ts`, route-coverage spec, `tests/e2e/api/api.spec.ts` | last, after all G1 merged |
+| G2 | EOB-340 | `app.module.ts`, `app.spec.ts`, route-coverage spec, `tests/e2e/api/api.spec.ts` | last, after all G1 merged |
 
 G1 tasks must not touch `app.module.ts`, `configure-app.ts`, `src/testing/*`, `content/shared/*` or `api-contract.spec.ts`; a needed shared change is raised to the Architect and goes into G2.
 
