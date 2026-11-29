@@ -27,7 +27,7 @@ Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` 
 ## 4. Ephemeral environment
 
 - [x] EOB-263 Add the `api` service to `tests/e2e/compose.ephemeral.yaml` (PR image, uid 1001, read-only, tmpfs `/tmp`, cap_drop ALL, no-new-privileges, `OTEL_SDK_DISABLED=true`, host port `127.0.0.1:3002`, node-based `/readyz` healthcheck) and build, load and wait for it in `ephemeral.yml`; compose logs uploaded (qa)
-- [ ] EOB-318 Playwright `api` project (request fixture, no browser) run by `ephemeral.yml` against the API container: 405 matrix, `OPTIONS`, version rules, health, headers, every response validated against `docs/api/openapi.yaml`; report uploaded (qa)
+- [x] EOB-318 Playwright `api` project (request fixture, no browser) run by `ephemeral.yml` against the API container: 405 matrix, `OPTIONS`, version rules, health, headers, every response validated against `docs/api/openapi.yaml`; report uploaded (qa)
 
 - [x] EOB-330 Ephemeral baseline rebuilt from the production web commit (latest infra bump commit `chore: portfolio-web <sha>`, fallback merge-base with `main` plus a warning), no registry pull and no secret (DEC-0014-B); merged with the web pipeline switch (qa)
 
