@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { configureApp } from './configure-app';
+import { DatabaseHealth } from './database/database-health';
 import { HealthController } from './health/health.controller';
 import { ReadinessService } from './health/readiness.service';
 import {
@@ -44,7 +45,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 async function start(): Promise<{ app: INestApplication; base: string }> {
   const moduleRef = await Test.createTestingModule({
     controllers: [HealthController, ProbeController],
-    providers: [ReadinessService],
+    providers: [
+      ReadinessService,
+      { provide: DatabaseHealth, useValue: { check: async () => true } },
+    ],
   }).compile();
   const app = moduleRef.createNestApplication({
     bodyParser: false,

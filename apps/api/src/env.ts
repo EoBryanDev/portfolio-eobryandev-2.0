@@ -68,3 +68,29 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): IEnv {
     ),
   };
 }
+
+/**
+ * `DATABASE_URL` is required by the API process and the migrator (the API gets the
+ * read-only credential, the migrator the owner one: two Secrets, same variable name).
+ * Kept out of `parseEnv` so the OTel preload does not need it. Error messages never
+ * contain the value (SR-SEC-4).
+ */
+export function parseDatabaseUrl(
+  source: NodeJS.ProcessEnv = process.env,
+): string {
+  const raw = source.DATABASE_URL;
+  if (raw === undefined || raw === '') {
+    throw new Error('Invalid environment: DATABASE_URL is required');
+  }
+  if (!/^postgres(ql)?:\/\//.test(raw)) {
+    throw new Error(
+      'Invalid environment: DATABASE_URL must start with postgres:// or postgresql://',
+    );
+  }
+  try {
+    new URL(raw);
+  } catch {
+    throw new Error('Invalid environment: DATABASE_URL must be a valid URL');
+  }
+  return raw;
+}

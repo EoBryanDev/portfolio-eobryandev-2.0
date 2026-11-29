@@ -13,15 +13,14 @@ export class HealthController {
   }
 
   @Get('readyz')
-  readyz(@Res({ passthrough: true }) res: Response): {
+  async readyz(@Res({ passthrough: true }) res: Response): Promise<{
     status: 'ok' | 'error';
-    checks?: Record<string, never>;
-  } {
+    checks?: { database: 'ok' | 'error' };
+  }> {
     res.setHeader('Cache-Control', 'no-store');
-    if (!this.readiness.isReady()) {
-      res.status(503);
-      return { status: 'error' };
-    }
-    return { status: 'ok', checks: {} };
+    const { ready, database } = await this.readiness.check();
+    if (!ready) res.status(503);
+    const status = ready ? 'ok' : 'error';
+    return database ? { status, checks: { database } } : { status };
   }
 }
