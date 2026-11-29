@@ -3,12 +3,11 @@
 #
 # Parameters (env vars, all optional):
 #   WEB_IMAGE       PR image, loaded locally by ephemeral.yml. Default: portfolio-web:pr
-#   BASELINE_IMAGE  current production image, pinned by digest. Default below is the
-#                   index digest of tag 34abed4 from oci-infra
-#                   k8s/apps/apps/portfolio/kustomization.yaml (newTag). ephemeral.yml
-#                   resolves the current newTag at run time and overrides this default;
-#                   bump this digest when production moves (local runs use it as is).
-#                   Pass BASELINE_IMAGE explicitly to override.
+#   BASELINE_IMAGE  production baseline, rebuilt by ephemeral.yml from the production
+#                   commit with the same Dockerfile (ADR 0014 pt 8, no registry pull).
+#                   Default: portfolio-web:baseline, loaded locally. Locally build it
+#                   with: docker buildx build -f apps/web/Dockerfile -t portfolio-web:baseline .
+#                   from a checkout of the production commit.
 #   WEB_PORT / BASELINE_PORT  host ports. Defaults 3000 / 3001.
 name: portfolio-ephemeral
 
@@ -53,16 +52,17 @@ services:
 
   web-baseline:
     <<: *web-common
-    image: ${BASELINE_IMAGE:-ghcr.io/eobryandev/portfolio-web@sha256:1957197e99c0b82e9d13c899d8c982229307b6d9c70cdbc180946641b29233d7}
+    image: ${BASELINE_IMAGE:-portfolio-web:baseline}
+    pull_policy: never
     ports:
       - "${BASELINE_PORT:-3001}:3000"
     volumes:
-      - baseline-next-cache:/app/.next/cache
+      - baseline-next-cache:/app/apps/web/.next/cache
     healthcheck:
-      # The production image predates /readyz; production probes use "/" as well.
+      # The production commit may predate /readyz; production probes use "/" as well.
       test:
         - CMD
-        - node
+        - /nodejs/bin/node
         - -e
         - "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 5s
