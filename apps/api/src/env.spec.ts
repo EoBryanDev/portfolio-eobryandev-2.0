@@ -1,4 +1,4 @@
-import { parseEnv } from './env';
+import { parseDatabaseUrl, parseEnv } from './env';
 
 describe('parseEnv', () => {
   it('applies defaults', () => {
@@ -33,5 +33,31 @@ describe('parseEnv', () => {
     { OTEL_EXPORTER_OTLP_ENDPOINT: 'not a url' },
   ])('fails fast on %j', (source) => {
     expect(() => parseEnv(source)).toThrow('Invalid environment');
+  });
+});
+
+describe('parseDatabaseUrl', () => {
+  it('is required', () => {
+    expect(() => parseDatabaseUrl({})).toThrow('DATABASE_URL is required');
+  });
+
+  it.each(['mysql://x', 'http://x/db', 'not a url'])('rejects %s', (value) => {
+    expect(() => parseDatabaseUrl({ DATABASE_URL: value })).toThrow(
+      'Invalid environment: DATABASE_URL',
+    );
+  });
+
+  it('accepts postgres:// and postgresql:// and never echoes the value in errors', () => {
+    expect(parseDatabaseUrl({ DATABASE_URL: 'postgres://u:p@h/d' })).toBe(
+      'postgres://u:p@h/d',
+    );
+    expect(parseDatabaseUrl({ DATABASE_URL: 'postgresql://u:p@h/d' })).toBe(
+      'postgresql://u:p@h/d',
+    );
+    try {
+      parseDatabaseUrl({ DATABASE_URL: 'mysql://u:SECRETPW@h/d' });
+    } catch (error) {
+      expect((error as Error).message).not.toContain('SECRETPW');
+    }
   });
 });
