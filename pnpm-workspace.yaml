@@ -42,3 +42,11 @@ onlyBuiltDependencies: []
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# react-icons (and other libs) resolve React types by walking up from the virtual store: with the app in
+# apps/web, @types/react must be reachable from the root. No version change.
+publicHoistPattern:
+  - '*eslint*'
+  - '*prettier*'
+  - '@types/react'
+  - '@types/react-dom'
