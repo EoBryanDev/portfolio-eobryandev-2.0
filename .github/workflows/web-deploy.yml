@@ -1,6 +1,8 @@
 name: Web deploy (portfolio -> GitOps)
 
-# push to main -> audit -> build, scan and push :<sha> (web-image.yml) -> bump the digest in oci-infra.
+# push to main -> audit -> build, scan and push :<sha> to OCIR (web-image.yml) -> bump the digest in oci-infra.
+# MERGE ORDER (EOB-329): merge only after the infra web switch (EOB-328) is on oci-infra main. The bump
+# preflight below fails before changing anything while the infra images[] entry is still named ghcr.io.
 # No :latest. Argo CD syncs the bump commit. Rollback = git revert of the bump commit in oci-infra.
 
 on:
@@ -27,7 +29,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/eobryandev/portfolio-web
   # registry.k8s.io/kustomize/kustomize v5.8.1, pinned by digest (no third-party action).
   KUSTOMIZE_IMAGE: registry.k8s.io/kustomize/kustomize@sha256:899fcd3bc898160e62bcaf82932b0cb29ba38d16272353db2e7acbba82129429
   KUSTOMIZATION: k8s/apps/apps/portfolio/kustomization.yaml
@@ -72,10 +73,14 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      packages: write
     uses: ./.github/workflows/web-image.yml
     with:
       push: true
+      image-name: portfolio-web
+    # Explicit, no `secrets: inherit`; only this push call receives the OCIR credentials.
+    secrets:
+      OCIR_USERNAME: ${{ secrets.OCIR_USERNAME }}
+      OCIR_PASSWORD: ${{ secrets.OCIR_PASSWORD }}
 
   bump:
     needs: image
@@ -87,6 +92,8 @@ jobs:
     concurrency:
       group: gitops-portfolio
       cancel-in-progress: false
+    env:
+      IMAGE: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/portfolio-web
     steps:
       - name: Checkout oci-infra (INFRA_PAT, this job only)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +102,22 @@ jobs:
           ref: main
           token: ${{ secrets.INFRA_PAT }}
           path: infra
+
+      - name: Preflight (fail clearly before changing anything)
+        env:
+          OCIR_REGISTRY: ${{ vars.OCIR_REGISTRY }}
+          OCIR_NAMESPACE: ${{ vars.OCIR_NAMESPACE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OCIR_REGISTRY" ] || [ -z "$OCIR_NAMESPACE" ]; then
+            echo "::error::vars.OCIR_REGISTRY / vars.OCIR_NAMESPACE are not set (EOB-319)"
+            exit 1
+          fi
+          f="infra/$KUSTOMIZATION"
+          if ! grep -Eq "^[[:space:]]*-?[[:space:]]*name:[[:space:]]*['\"]?${IMAGE}['\"]?[[:space:]]*$" "$f"; then
+            echo "::error::$KUSTOMIZATION has no images[] entry named $IMAGE; the infra web switch (EOB-328) must be merged first (an entry would be created as an orphan). Nothing was changed."
+            exit 1
+          fi
 
       - name: Set image digest (kustomize edit set image)
         env:
