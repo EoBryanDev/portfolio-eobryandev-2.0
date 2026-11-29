@@ -244,10 +244,10 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
       }
     });
 
+    it('GET with an unsupported X-API-Version is 400 (non-health), health ignores it', async () => {
       const bad = await send('GET', '/hero', { 'x-api-version': '2' });
       expect(bad.status).toBe(400);
       expectValid('Problem', JSON.parse(bad.body));
-      ).toBe(400);
       expect(
         (await send('GET', '/healthz', { 'x-api-version': '2' })).status,
       ).toBe(200);
