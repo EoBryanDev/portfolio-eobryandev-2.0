@@ -119,7 +119,18 @@ jobs:
           changed="$(git diff --name-only)"
           if [ -z "$changed" ]; then
             # Empty diff: fine only if the kustomization already pins this exact digest (re-run).
-            if grep -qF -- "$IMAGE@$DIGEST" "$KUSTOMIZATION"; then
+            # kustomize writes images[] entries as name/newName/digest (never "name@digest").
+            if awk -v img="$IMAGE" -v want="$DIGEST" '
+                function flush() { if (name == img && dig == want) found = 1; name = ""; dig = "" }
+                function val(line, key,   v) {
+                  v = line; sub("^[[:space:]]*(-[[:space:]]+)?" key ":[[:space:]]*", "", v)
+                  gsub(/["'"'"'[:space:]]/, "", v); return v
+                }
+                /^[[:space:]]*-[[:space:]]/ { flush() }
+                /^[^[:space:]-]/ { flush() }
+                /^[[:space:]]*(-[[:space:]]+)?name:/ { name = val($0, "name") }
+                /^[[:space:]]*(-[[:space:]]+)?digest:/ { dig = val($0, "digest") }
+                END { flush(); exit !found }' "$KUSTOMIZATION"; then
               echo "::notice::already at $DIGEST"
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
