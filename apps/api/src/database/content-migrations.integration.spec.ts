@@ -12,6 +12,7 @@ import { MIGRATIONS, StaticMigrationProvider } from './migrations';
 import { runMigrations } from './migrator/run-migrations';
 import { PRODUCTION_CAREER_ENTRIES } from './seed/data/production/career-entries';
 import { PRODUCTION_PROFILES } from './seed/data/production/profiles';
+import { PRODUCTION_PROJECTS } from './seed/data/production/projects';
 import { PRODUCTION_TECH_CATEGORIES } from './seed/data/production/tech-categories';
 import { PRODUCTION_TECH_SKILLS } from './seed/data/production/tech-skills';
 
@@ -480,6 +481,88 @@ describe.skipIf(!ADMIN_URL)(
             );
           }),
         ).rejects.toThrow(/tech-categories_sort_order_unique/);
+      });
+    });
+
+    describe('0005-projects (EOB-271)', () => {
+      const insertSeed = async (): Promise<void> => {
+        await owner
+          .insertInto('projects')
+          .values(
+            PRODUCTION_PROJECTS.map((r) => ({
+              ...r,
+              tags: [...r.tags],
+            })) as never,
+          )
+          .execute();
+      };
+      const row = (over: Record<string, unknown>) => ({
+        ...PRODUCTION_PROJECTS[0],
+        tags: [],
+        ...over,
+      });
+
+      it('up/down/up restores the same constraints (seeded DB)', async () => {
+        await stepDownUp('0005-projects', ['projects'], insertSeed);
+      });
+
+      it('accepts the 5 projects (2 featured, no images, no empty-string links); ro can only read', async () => {
+        await insertSeed();
+        const { rows } = await sql<{
+          n: string;
+          f: string;
+          img: string;
+          empty: string;
+          nulls: string;
+        }>`
+        SELECT count(*)::text AS n,
+               count(*) FILTER (WHERE is_featured)::text AS f,
+               count(image_url)::text AS img,
+               count(*) FILTER (WHERE github_url = '' OR live_url = '')::text AS empty,
+               count(*) FILTER (WHERE github_url IS NULL)::text AS nulls
+          FROM projects`.execute(owner);
+        expect(rows[0]).toEqual({
+          n: '5',
+          f: '2',
+          img: '0',
+          empty: '0',
+          nulls: '1',
+        });
+        await roCanSelect('projects');
+      });
+
+      it.each([
+        ['projects_github_url_https', { slug: 'x1', github_url: '' }],
+        ['projects_live_url_https', { slug: 'x2', live_url: 'http://a.test/' }],
+        [
+          'projects_live_url_https',
+          { slug: 'x3', live_url: 'javascript:alert(1)' },
+        ],
+        [
+          'projects_image_all_or_none',
+          { slug: 'x4', image_url: 'https://a.test/x.webp' },
+        ],
+        ['projects_slug_format', { slug: 'Bad Slug' }],
+        ['projects_text_len', { slug: 'x5', title: '' }],
+        ['projects_sort_order_min', { slug: 'x6', sort_order: 0 }],
+      ])('CHECK %s rejects bad data', async (name, over) => {
+        await expect(
+          owner
+            .insertInto('projects')
+            .values(row({ sort_order: 9, ...over }) as never)
+            .execute(),
+        ).rejects.toThrow(name);
+      });
+
+      it('sort_order uniqueness is deferred (checked at COMMIT)', async () => {
+        await insertSeed();
+        await expect(
+          owner.transaction().execute(async (trx) => {
+            await sql`UPDATE projects SET sort_order = 1 WHERE slug = 'project-aesthetic'`.execute(
+              trx,
+            );
+          }),
+        ).rejects.toThrow(/projects_sort_order_unique/);
       });
     });
   },

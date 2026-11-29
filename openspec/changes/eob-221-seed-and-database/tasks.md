@@ -6,7 +6,7 @@ Owner decisions D-221-1..4 and D-221-6 (2026-11-29) are applied (design.md). Exi
 - [x] EOB-270 Migration `0002-career-entries` (schema.md section 3 DDL, partial unique index, `down`) and production seed rows transcribed from `CareerTimeline.tsx` (dba)
 - [x] EOB-268 Migration `0003-profiles` and the production profile row (portrait URL from EOB-215) (dba)
 - [x] EOB-269 Migration `0004-tech-stack` (categories + skills, FK cascade) and the 3 categories / 19 skills from `TechStack.tsx` (dba)
-- [ ] EOB-271 Migration `0005-projects` and the 5 projects from `ProjectShowcase.tsx` (`''` -> NULL) (dba)
+- [x] EOB-271 Migration `0005-projects` and the 5 projects from `ProjectShowcase.tsx` (`''` -> NULL) (dba)
 - [ ] EOB-272 Migration `0006-story-passages` (empty in production, `dev-` placeholders in development/ci) (dba)
 - [ ] EOB-248 DBA review: migrations 0001-0006 equal schema.md (names, deferrability, partial index predicate), D-221-5 confirmed, grants and default privileges proven on Postgres 17 (dba)
 

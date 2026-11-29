@@ -3,6 +3,7 @@ import { migration0001 } from './0001-init';
 import { migration0002 } from './0002-career-entries';
 import { migration0003 } from './0003-profiles';
 import { migration0004 } from './0004-tech-stack';
+import { migration0005 } from './0005-projects';
 
 /** Static list: no directory scan, no path config at runtime (D-221-3). Add new migrations here in order. */
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
@@ -10,6 +11,7 @@ export const MIGRATIONS: Readonly<Record<string, Migration>> = {
   '0002-career-entries': migration0002,
   '0003-profiles': migration0003,
   '0004-tech-stack': migration0004,
+  '0005-projects': migration0005,
 };
 
 export class StaticMigrationProvider implements MigrationProvider {
