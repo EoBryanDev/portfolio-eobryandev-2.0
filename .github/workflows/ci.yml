@@ -127,6 +127,38 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -v "$GITHUB_WORKSPACE:/repo:ro" "$GITLEAKS_IMAGE" \
             git /repo --log-opts="origin/${BASE_REF}..HEAD" --redact --verbose --exit-code 1
 
+  secrets-reference:
+    name: OCIR/OCI secrets referenced only by allowed workflows
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check secret references (ADR 0014 decision 2)
+        run: |
+          # Bracketed letters keep this file from matching its own pattern.
+          pattern="secrets(\.|\[['\"])(OCI[R]_|OCI_CL[I]_)"
+          allowed='web-image.yml api-image.yml web-deploy.yml api-deploy.yml ocir-seed.yml ocir-retention.yml'
+          fail=0
+          for f in .github/workflows/*.yml .github/workflows/*.yaml; do
+            [ -f "$f" ] || continue
+            if grep -Eq "$pattern" "$f"; then
+              name="$(basename "$f")"
+              case " $allowed " in
+                *" $name "*) ;;
+                *) echo "::error file=$f::references OCIR/OCI_CLI secrets but is not an allowed workflow ($allowed)"; fail=1 ;;
+              esac
+            fi
+          done
+          if grep -REn '^[[:space:]]*secrets:[[:space:]]*inherit' .github/workflows; then
+            echo "::error::secrets: inherit is not allowed (ADR 0014: pass OCIR secrets explicitly)"
+            fail=1
+          fi
+          exit "$fail"
+
   codeql:
     name: SAST (CodeQL)
     runs-on: ubuntu-24.04-arm
@@ -156,10 +188,9 @@ jobs:
     name: web image build and scan (no push)
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    # packages: write is required statically by the reusable workflow; its push job is skipped here.
+    # No secrets and no packages: write; the push job of the reusable workflow is skipped here.
     permissions:
       contents: read
-      packages: write
     uses: ./.github/workflows/web-image.yml
     with:
       push: false
@@ -221,7 +252,7 @@ jobs:
   ci-result:
     # Single required check: skipped conditional jobs count as success, any failure blocks.
     if: always()
-    needs: [changes, verify, sca, secrets, codeql, web-image, api-image, api-integration]
+    needs: [changes, verify, sca, secrets, secrets-reference, codeql, web-image, api-image, api-integration]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
