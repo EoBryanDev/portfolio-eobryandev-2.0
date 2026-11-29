@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { buildImagesConfig } from './config/images';
 
 const repoRoot = path.resolve(__dirname, '../..');
 
@@ -37,6 +38,10 @@ const nextConfig: NextConfig = {
   // Monorepo: standalone server lands at .next/standalone/apps/web/server.js
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },
+  // Workspace package shipped as TS source.
+  transpilePackages: ['@portfolio/api-types'],
+  // SR-IMG-1..4; build fails without a valid ASSETS_BASE_URL.
+  images: buildImagesConfig(process.env.ASSETS_BASE_URL),
   // SR-WEB-1
   poweredByHeader: false,
   productionBrowserSourceMaps: false,

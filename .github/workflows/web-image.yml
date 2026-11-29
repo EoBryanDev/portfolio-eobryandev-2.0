@@ -43,6 +43,8 @@ env:
   TRIVY_IMAGE: docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
   DOCKERFILE: apps/web/Dockerfile
   TURBO_TELEMETRY_DISABLED: "1"
+  # Non-secret public bucket prefix; baked into next.config images (SR-IMG-1).
+  ASSETS_BASE_URL: https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
 
 jobs:
   build-scan:
@@ -72,6 +74,8 @@ jobs:
           file: ${{ env.DOCKERFILE }}
           platforms: linux/arm64
           push: false
+          build-args: |
+            ASSETS_BASE_URL=${{ env.ASSETS_BASE_URL }}
           tags: local/${{ inputs.image-name }}:${{ steps.meta.outputs.tag }}
           outputs: type=docker,dest=${{ runner.temp }}/image.tar
           cache-from: type=gha
