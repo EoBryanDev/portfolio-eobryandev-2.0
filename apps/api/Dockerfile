@@ -28,7 +28,12 @@ RUN pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
 RUN pnpm turbo run build --filter=api \
   && pnpm --filter api deploy --legacy --prod /out \
-  && cp -r apps/api/dist /out/dist
+  && cp -r apps/api/dist /out/dist \
+  && find /out/node_modules \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \
+       -o -name '*.md' -o -name '*.markdown' -o -name '*.ts.map' -o -name '.github' \) \
+       ! -iname 'LICENSE*' ! -iname 'NOTICE*' -prune -exec rm -rf {} + \
+  && find /out/node_modules -type d \( -name test -o -name tests -o -name __tests__ -o -name docs -o -name example -o -name examples \) -prune -exec rm -rf {} + \
+  && rm -rf /out/node_modules/.pnpm/@types+* /out/node_modules/.pnpm/undici-types@*
 
 # ---- runtime: distroless, no shell, no npm/corepack/yarn, no dev dependencies ----
 FROM ${RUNNER_IMAGE} AS runtime
