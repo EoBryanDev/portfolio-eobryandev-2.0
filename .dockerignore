@@ -1,0 +1,24 @@
+# Build context is the repo root (apps/web/Dockerfile).
+.git
+.github
+.agent
+.vscode
+**/node_modules
+**/.next
+**/.turbo
+**/out
+**/coverage
+**/test-results
+**/playwright-report
+**/*.log
+.env
+.env.*
+*.pem
+*.key
+docs/
+openspec/
+tests/
+Dockerfile
+**/Dockerfile
+*.md
+.dockerignore

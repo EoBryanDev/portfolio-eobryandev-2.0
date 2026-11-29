@@ -1,0 +1,676 @@
+openapi: 3.1.0
+info:
+  title: Portfolio Content API
+  version: 1.0.0
+  summary: Read-only content API for the eobryandev portfolio.
+  description: |
+    Read-only API (epic "Dynamic portfolio via API", Linear P-EOB-5) that serves the
+    portfolio content: hero facts, tech stack, career timeline (work and education),
+    projects and story passages. All human-readable content is pt-BR.
+
+    Conventions:
+    - Versioning (ADR 0010, accepted): request header `X-API-Version` selects the
+      behavior of content endpoints. Absent header = default version `1`. Supported
+      versions: `1` (`1.0` is equal to `1`). A malformed or unsupported value returns
+      `400` problem+json of type `.../problems/unsupported-api-version` with
+      `supportedVersions`. Responses echo the resolved `X-API-Version` and send
+      `Vary: X-API-Version`. Paths carry no prefix and no version.
+    - Health endpoints (`/healthz`, `/readyz`) are version-neutral: they ignore
+      `X-API-Version`.
+    - Processing order: method check (405) -> version check (400) -> routing (404).
+    - Exposure: cluster-internal only (ADR 0008, accepted). The only consumer is the
+      web server (ADR 0007, accepted), which always sends `X-API-Version: 1`.
+    - Read-only (FR-8): only `GET`, `HEAD` and `OPTIONS` are accepted. Any other method
+      on any path (including unknown paths and health endpoints) returns
+      `405 Method Not Allowed` with an `Allow: GET, HEAD, OPTIONS` header and a
+      problem+json body (`MethodNotAllowed` response component). `X-HTTP-Method-Override`
+      and `_method` are ignored. Request bodies are not parsed.
+    - Unknown paths return `404` problem+json.
+    - Errors use RFC 9457 `application/problem+json` (`Problem` schema) with generic
+      `title`/`detail`; no stack traces, SQL or internal details.
+    - Collections are returned whole, already sorted by `order` ascending
+      (tens of records, no pagination, A2). `order` is unique within its collection.
+    - Absent optional values are `null`, never empty strings (e.g. `githubUrl`).
+    - Every response carries `X-Request-Id`. An incoming `X-Request-Id` is reused only
+      when it matches `^[A-Za-z0-9._-]{1,64}$`; otherwise a new UUID is generated.
+      Incoming W3C `traceparent` is honoured.
+    - Content responses carry `Cache-Control: public, max-age=60` and an `ETag`;
+      `If-None-Match` returns `304`.
+    - Image URLs are absolute HTTPS URLs restricted to the configured bucket prefix
+      (`ASSETS_BASE_URL` + `portfolio/`), enforced by seed validation and DB
+      constraints (ADR 0003, 0009).
+  contact:
+    name: Portfolio owner
+  license:
+    name: Proprietary
+servers:
+  - url: http://portfolio-api.apps.svc.cluster.local
+    description: In-cluster (namespace apps), used by apps/web server-side
+  - url: http://localhost:3001
+    description: Local development and the CI ephemeral environment
+tags:
+  - name: hero
+  - name: tech-stack
+  - name: career
+  - name: projects
+  - name: story
+  - name: health
+paths:
+  /hero:
+    get:
+      tags: [hero]
+      operationId: getHero
+      summary: Hero facts (FR-1)
+      description: |
+        Location, role and the education summary shown in the Hero. `education` is
+        derived server-side from the career entry of type `EDUCATION` marked as primary
+        (single source with the career timeline, FR-1/FR-5). `education` is `null` when
+        no primary education entry exists. Name and marquee stay static in the web (A10).
+      parameters:
+        - $ref: '#/components/parameters/ApiVersion'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Hero facts.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+            X-API-Version: { $ref: '#/components/headers/XApiVersion' }
+            Vary: { $ref: '#/components/headers/Vary' }
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Hero' }
+              example:
+                location: Itu, São Paulo, Brasil.
+                role: Desenvolvedor Fullstack
+                education:
+                  careerEntryId: edu-eng
+                  fieldOfStudy: Engenharia de Software
+                  institution: Cruzeiro do Sul
+                  endYear: 2025
+                  label: Engenharia de Software, Cruzeiro do Sul 2025
+                portrait:
+                  url: https://objectstorage.sa-saopaulo-1.oraclecloud.com/n/example/b/portfolio-assets/o/portfolio/hero/portrait.webp
+                  alt: Mauricio Bryan
+                  width: 1000
+                  height: 1000
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /tech-stack:
+    get:
+      tags: [tech-stack]
+      operationId: getTechStack
+      summary: Tech stack categories with skills (FR-4)
+      parameters:
+        - $ref: '#/components/parameters/ApiVersion'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Categories ordered by `order`; skills ordered by `order`.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+            X-API-Version: { $ref: '#/components/headers/XApiVersion' }
+            Vary: { $ref: '#/components/headers/Vary' }
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TechStack' }
+              example:
+                categories:
+                  - id: fullstack
+                    title: Fullstack
+                    description: Aplicações web de alta performance, interfaces responsivas e desenvolvimento de APIs escaláveis.
+                    iconKey: LAYERS
+                    order: 1
+                    skills:
+                      - { name: Node.js / Express, level: ADVANCED, order: 1 }
+                      - { name: MongoDB / Redis, level: INTERMEDIATE, order: 2 }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /career:
+    get:
+      tags: [career]
+      operationId: getCareer
+      summary: Career timeline, work and education mixed (FR-5)
+      parameters:
+        - $ref: '#/components/parameters/ApiVersion'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Entries ordered by `order` ascending (display order of the timeline).
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+            X-API-Version: { $ref: '#/components/headers/XApiVersion' }
+            Vary: { $ref: '#/components/headers/Vary' }
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Career' }
+              example:
+                entries:
+                  - id: role-senior
+                    type: WORK
+                    title: Fullstack Developer
+                    organization: Senior Sistemas (Senior Mega)
+                    location: Itu, São Paulo
+                    period: Dez 2022 - Atualmente
+                    startDate: 2022-12
+                    endDate: null
+                    description: Desenvolvimento de integrações complexas entre sistemas de terceiros e o MEGA ERP.
+                    highlights: [Integrações de Sistemas, MEGA ERP]
+                    order: 1
+                  - id: edu-eng
+                    type: EDUCATION
+                    title: Bacharelado em Engenharia de Software
+                    organization: Cruzeiro do Sul
+                    location: Itu, São Paulo
+                    period: 2022 - 2025
+                    startDate: 2022-01
+                    endDate: 2025-12
+                    description: Formação transdisciplinar focada no ciclo de vida completo do software.
+                    highlights: [Arquitetura de Sistemas]
+                    order: 2
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /projects:
+    get:
+      tags: [projects]
+      operationId: getProjects
+      summary: Project showcase (FR-6, FR-7)
+      parameters:
+        - $ref: '#/components/parameters/ApiVersion'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Projects ordered by `order` ascending.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+            X-API-Version: { $ref: '#/components/headers/XApiVersion' }
+            Vary: { $ref: '#/components/headers/Vary' }
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Projects' }
+              example:
+                projects:
+                  - id: project-synit
+                    title: Synit e-commerce
+                    description: E-commerce multi-tenant de alto desempenho.
+                    tags: [Next.js, TypeScript, PostgreSQL]
+                    githubUrl: null
+                    liveUrl: https://synit-ecommerce.synit.space/
+                    isFeatured: true
+                    image: null
+                    order: 1
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /story-passages:
+    get:
+      tags: [story]
+      operationId: getStoryPassages
+      summary: Passages of the pinned story section (FR-2, FR-3)
+      description: |
+        Passages ordered by `order` ascending. An empty array is a valid response
+        (the web then omits the section, FR-2).
+      parameters:
+        - $ref: '#/components/parameters/ApiVersion'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Story passages.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Cache-Control: { $ref: '#/components/headers/CacheControl' }
+            X-API-Version: { $ref: '#/components/headers/XApiVersion' }
+            Vary: { $ref: '#/components/headers/Vary' }
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoryPassages' }
+              example:
+                passages:
+                  - { id: passage-01, text: Texto de exemplo um., order: 1 }
+                  - { id: passage-02, text: Texto de exemplo dois., order: 2 }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /healthz:
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Liveness probe
+      description: |
+        Returns 200 while the process is up. Never checks dependencies.
+        Version-neutral: `X-API-Version` is ignored.
+      responses:
+        '200':
+          description: Alive.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example: { status: ok }
+  /readyz:
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Readiness probe
+      description: |
+        200 when the database answers `SELECT 1` within 500 ms and migrations are
+        applied; otherwise 503. Not cached. Version-neutral: `X-API-Version` is ignored.
+        Only `ok`/`error` values are exposed (no dependency details).
+      responses:
+        '200':
+          description: Ready.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example: { status: ok, checks: { database: ok } }
+        '503':
+          description: Not ready.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example: { status: error, checks: { database: error } }
+components:
+  parameters:
+    ApiVersion:
+      name: X-API-Version
+      in: header
+      required: false
+      description: |
+        API version that selects the endpoint behavior (ADR 0010). Defaults to `1`
+        when absent. `1` and `1.0` are equivalent. Malformed or unsupported values
+        return 400 (`UnsupportedApiVersion`).
+      schema:
+        type: string
+        pattern: '^[0-9]{1,3}(\.[0-9]{1,3})?$'
+        default: '1'
+        examples: ['1']
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: ETag from a previous response; returns 304 when unchanged.
+      schema: { type: string }
+  headers:
+    ETag:
+      description: Strong validator of the response body.
+      schema: { type: string }
+    CacheControl:
+      description: Always `public, max-age=60` on content responses.
+      schema: { type: string, const: 'public, max-age=60' }
+    XRequestId:
+      description: |
+        Request correlation id. Echoes the incoming `X-Request-Id` only when it matches
+        `^[A-Za-z0-9._-]{1,64}$`; otherwise a new UUID.
+      schema: { type: string, pattern: '^[A-Za-z0-9._-]{1,64}$' }
+    XApiVersion:
+      description: Resolved API version that produced the response.
+      schema: { type: string, examples: ['1'] }
+    Vary:
+      description: Always includes `X-API-Version` on content responses.
+      schema: { type: string, examples: ['X-API-Version'] }
+    NoStore:
+      description: Health responses are never cached.
+      schema: { type: string, const: 'no-store' }
+    Allow:
+      description: Allowed methods.
+      schema: { type: string, const: 'GET, HEAD, OPTIONS' }
+    RetryAfter:
+      description: Seconds after which the client may retry.
+      schema: { type: integer, minimum: 1 }
+  responses:
+    NotModified:
+      description: Content unchanged since the given ETag.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    NotFound:
+      description: Resource or path not found.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://eobryandev.synit.top/problems/not-found
+            title: Not Found
+            status: 404
+            detail: Resource not found.
+            instance: /unknown
+            requestId: 7f9c2b1e-3c0a-4d2e-9a51-0d6c1f2b8e11
+    UnsupportedApiVersion:
+      description: |
+        `X-API-Version` is malformed or not supported (ADR 0010). 400 rather than 406
+        because the version is a request header, not `Accept` negotiation (Spring
+        Framework 7 maps invalid versions to 400 as well).
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://eobryandev.synit.top/problems/unsupported-api-version
+            title: Unsupported API Version
+            status: 400
+            detail: The requested API version is not supported.
+            instance: /hero
+            requestId: 7f9c2b1e-3c0a-4d2e-9a51-0d6c1f2b8e11
+            supportedVersions: ['1']
+    MethodNotAllowed:
+      description: Write methods are not available (FR-8).
+      headers:
+        Allow: { $ref: '#/components/headers/Allow' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://eobryandev.synit.top/problems/method-not-allowed
+            title: Method Not Allowed
+            status: 405
+            detail: This API is read-only.
+            instance: /projects
+            requestId: 7f9c2b1e-3c0a-4d2e-9a51-0d6c1f2b8e11
+    InternalError:
+      description: Unexpected error. No stack traces or internal details are exposed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: A dependency (database) is unavailable.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://eobryandev.synit.top/problems/dependency-unavailable
+            title: Service Unavailable
+            status: 503
+            detail: Content is temporarily unavailable.
+            instance: /hero
+            requestId: 7f9c2b1e-3c0a-4d2e-9a51-0d6c1f2b8e11
+  schemas:
+    Slug:
+      type: string
+      description: Stable kebab-case identifier, also the seed upsert key.
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      maxLength: 80
+    Order:
+      type: integer
+      minimum: 1
+      description: 1-based display position, unique within its collection.
+    Image:
+      type: object
+      additionalProperties: false
+      required: [url, alt, width, height]
+      properties:
+        url:
+          type: string
+          format: uri
+          pattern: '^https://'
+          maxLength: 1024
+          description: |
+            Absolute public URL in the portfolio assets bucket. Always starts with
+            `ASSETS_BASE_URL` + `portfolio/` and ends in .webp, .avif, .png, .jpg or
+            .jpeg (seed validation SR-API-9 and DB CHECK constraints).
+        alt:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Alternative text (pt-BR).
+        width:
+          type: integer
+          minimum: 1
+          description: Intrinsic width in pixels.
+        height:
+          type: integer
+          minimum: 1
+          description: Intrinsic height in pixels.
+    EducationSummary:
+      type: object
+      additionalProperties: false
+      required: [careerEntryId, fieldOfStudy, institution, endYear, label]
+      properties:
+        careerEntryId:
+          $ref: '#/components/schemas/Slug'
+        fieldOfStudy:
+          type: string
+          maxLength: 120
+          examples: [Engenharia de Software]
+        institution:
+          type: string
+          maxLength: 120
+          description: Short institution name used in the Hero.
+        endYear:
+          type: [integer, 'null']
+          minimum: 1900
+          maximum: 2100
+          description: Graduation year; null when ongoing without a planned year.
+        label:
+          type: string
+          maxLength: 200
+          description: Ready-to-render pt-BR text, e.g. "Engenharia de Software, Cruzeiro do Sul 2025".
+    Hero:
+      type: object
+      additionalProperties: false
+      required: [location, role, education, portrait]
+      properties:
+        location:
+          type: string
+          maxLength: 120
+        role:
+          type: string
+          maxLength: 120
+          description: Role/function as displayed (the web applies its own casing).
+        education:
+          oneOf:
+            - $ref: '#/components/schemas/EducationSummary'
+            - type: 'null'
+        portrait:
+          description: Hero portrait; null means the web uses its bundled fallback.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+    SkillLevel:
+      type: string
+      enum: [BASIC, INTERMEDIATE, ADVANCED]
+      description: The web maps to pt-BR labels (Básico, Intermediário, Avançado).
+    TechIconKey:
+      type: string
+      enum: [LAYERS, TERMINAL, USERS]
+      description: Icon identifier mapped by the web to a lucide-react icon. New keys are additive.
+    TechSkill:
+      type: object
+      additionalProperties: false
+      required: [name, level, order]
+      properties:
+        name: { type: string, maxLength: 80 }
+        level: { $ref: '#/components/schemas/SkillLevel' }
+        order: { $ref: '#/components/schemas/Order' }
+    TechCategory:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, iconKey, order, skills]
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        title: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 400 }
+        iconKey: { $ref: '#/components/schemas/TechIconKey' }
+        order: { $ref: '#/components/schemas/Order' }
+        skills:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/TechSkill' }
+    TechStack:
+      type: object
+      additionalProperties: false
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/TechCategory' }
+    CareerEntryType:
+      type: string
+      enum: [WORK, EDUCATION]
+    YearMonth:
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      description: ISO 8601 year-month (YYYY-MM).
+    CareerEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - title
+        - organization
+        - location
+        - period
+        - startDate
+        - endDate
+        - description
+        - highlights
+        - order
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        type: { $ref: '#/components/schemas/CareerEntryType' }
+        title: { type: string, maxLength: 160 }
+        organization: { type: string, maxLength: 160 }
+        location: { type: string, maxLength: 120 }
+        period:
+          type: string
+          maxLength: 60
+          description: Display text in pt-BR, e.g. "Dez 2022 - Atualmente".
+        startDate: { $ref: '#/components/schemas/YearMonth' }
+        endDate:
+          description: null means current / ongoing.
+          oneOf:
+            - $ref: '#/components/schemas/YearMonth'
+            - type: 'null'
+        description: { type: string, maxLength: 2000 }
+        highlights:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 80 }
+        order: { $ref: '#/components/schemas/Order' }
+    Career:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/CareerEntry' }
+    Project:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - tags
+        - githubUrl
+        - liveUrl
+        - isFeatured
+        - image
+        - order
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        title: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 2000 }
+        tags:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 60 }
+        githubUrl:
+          type: [string, 'null']
+          format: uri
+          pattern: '^https://'
+        liveUrl:
+          type: [string, 'null']
+          format: uri
+          pattern: '^https://'
+        isFeatured: { type: boolean }
+        image:
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        order: { $ref: '#/components/schemas/Order' }
+    Projects:
+      type: object
+      additionalProperties: false
+      required: [projects]
+      properties:
+        projects:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/Project' }
+    StoryPassage:
+      type: object
+      additionalProperties: false
+      required: [id, text, order]
+      properties:
+        id: { $ref: '#/components/schemas/Slug' }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 600
+          description: Passage text in pt-BR (plain text, no HTML).
+        order: { $ref: '#/components/schemas/Order' }
+    StoryPassages:
+      type: object
+      additionalProperties: false
+      required: [passages]
+      properties:
+        passages:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/StoryPassage' }
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [ok, error]
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string }
+        requestId: { type: string }
+        supportedVersions:
+          type: array
+          description: Present only on `unsupported-api-version` problems.
+          items: { type: string }

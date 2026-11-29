@@ -1,0 +1,14 @@
+{
+  "name": "e2e",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test:ephemeral": "playwright test --project=ephemeral",
+    "test:production": "playwright test --project=production",
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

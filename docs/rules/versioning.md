@@ -1,57 +1,61 @@
 # Versioning & Git Flow
 
-## Branching Strategy (Trunk-Based Development)
+> Proposed replacement for `versioning.md` (to be applied with `git mv` in the first monorepo task, commit `docs(EOB-xxx): ...`).
 
-Adopt **Trunk-Based Development** to maintain a fast pace of delivery and avoid complex merge conflicts.
+Work is tracked in Linear and delivered through three levels of branches. Every branch and commit carries the Linear issue ID, which also lets the GitHub-Linear integration move the cards automatically.
 
-- **Main Branch**: The `main` branch is the production-ready source of truth. It must always be stable.
-- **Short-lived Branches**: Create a new branch for every feature or fix. 
-    - **Naming Pattern**: `type/short-description` (e.g., `feat/login-validation`, `fix/header-z-index`).
-    - **Naming Convention**: Use **kebab-case** for branch names.
-- **Merge Fast**: Features should be integrated into `main` as soon as they are completed and tested. Avoid branches that live for more than 2 days.
+## Branches
+
+- **Main Branch**: `main` is the production-ready source of truth. It must always be stable.
+- **Naming Pattern**: `<type>/<ID>-<short-description>` in **kebab-case**, where `<type>` is one of `feat`, `fix`, `hotfix`, `chore`, `docs`, `refactor`, `test`, `ci`, `perf`, `build`, `style` or `revert`, and `<ID>` is the Linear issue ID (e.g. `feat/EOB-210-monorepo`, `fix/EOB-250-origin-lockdown`, `hotfix/EOB-194-security`).
+- **Type** follows the nature of the work, not the Linear level.
+- **Levels** (kept by the delivery scripts, not part of the name):
+  - **Feature branch**: created from `main` when a Linear `[FEATURE]` starts.
+  - **Story branch**: created from its feature branch when a `[STORY]` starts.
+  - **Task branch**: created from its story branch for a `[TASK]`; **local only** (a git worktree), never pushed and never gets a PR. It is merged into the story branch and deleted.
+- Branches created before this rule (`feature/…`, `story/…`, `task/…`) are left as they are.
+- Always create branches with the delivery scripts (`start-feature`, `start-story`, `start-task`); a hook rejects names outside this pattern.
 
 ## Commit Messages
 
-We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. 
+We follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Rules:
-- **Language**: All commit messages **must be in English**.
-- **Casing**: Use lowercase for the description.
-- **Mood**: Use the imperative mood (e.g., "add feature" instead of "added feature" or "adds feature").
+- **Language**: English.
+- **Casing**: lowercase description.
+- **Mood**: imperative ("add", not "added" or "adds").
+- **Scope**: the Linear ID of the task being worked on.
 
 ### Format:
-`<type>(scope): description`
+`<type>(<ID>): description` (e.g. `feat(EOB-230): load career timeline from the api`)
 
-- **feat**: A new feature for the user.
-- **fix**: A bug fix for the user.
-- **docs**: Changes to the documentation.
-- **style**: Formatting, missing semi colons, etc; no production code change.
-- **refactor**: Refactoring production code, eg. renaming a variable.
-- **test**: Adding missing tests, refactoring tests; no production code change.
-- **chore**: Updating grunt tasks etc; no production code change.
-
-*Example: `feat(api): add jwt authentication middleware`*
+Types: **feat**, **fix**, **docs**, **style**, **refactor**, **perf**, **test**, **build**, **ci**, **chore**, **revert**.
 
 ## Atomic Commits
 
-Commits must be **atomic**. An atomic commit is a single unit of work that cannot be broken down further into smaller meaningful parts.
+Commits must be **atomic**: one unit of work that cannot be broken down further.
 
-- **Focus**: One commit should do one thing. Do not mix a feature implementation with a refactor or a CSS fix in the same commit.
-- **Integrity**: The project must remain buildable and tests must pass after every commit.
-- **Reversibility**: It should be easy to revert a specific commit without affecting unrelated logic.
+- **Focus**: one commit does one thing; do not mix a feature, a refactor and a style fix.
+- **Integrity**: the project must stay buildable and tests must pass after every commit.
+- **Reversibility**: any commit can be reverted without breaking unrelated logic.
+- Check the item in the OpenSpec `tasks.md` in the commit that finishes the task.
 
 ## Pull Requests (PRs)
 
-- **Review**: Every PR requires at least one approval before merging into `main`.
-- **Small PRs**: If a feature is too large, break it down into smaller, incremental PRs using Feature Flags if necessary.
-- **CI/CD**: Merging is only allowed if the CI pipeline (lint, tests, build) passes successfully.
-- **Cleanup**: Delete the feature branch immediately after the merge is completed.
+PRs exist at **two levels only**, never per task:
+
+1. **Story -> feature branch**, when the story is finished (all tasks merged, CI and OpenSpec validation green).
+2. **Feature -> `main`**, when all stories of the feature are done.
+
+- **Review**: every PR is reviewed before merging (architecture, plus security when relevant).
+- **Merge**: only the owner merges PRs; agents never do.
+- **CI/CD**: merging is only allowed if the pipeline (audit, lint, tests, build) passes.
+- **Cleanup**: delete the branch right after the merge.
 
 ## Workflow Summary
 
-1.  Sync your local `main` branch: `git pull origin main`.
-2.  Create a new branch: `git checkout -b feat/my-new-feature`.
-3.  Develop and make **Atomic Commits** using **Conventional Commits** in **English**.
-4.  Push your branch: `git push origin feat/my-new-feature`.
-5.  Open a Pull Request to `main`.
-6.  Once approved and merged, delete your local and remote feature branch.
+1. Start the feature, then the story, with the delivery scripts (they create `<type>/<ID>-<slug>` from the right base).
+2. Develop each task on its own worktree branch with atomic Conventional Commits.
+3. Merge the task branches into the story branch locally.
+4. Open the story PR into the feature branch; after review, the owner merges and the OpenSpec change is archived.
+5. When every story is done, open the feature PR into `main`; after review and the security check, the owner merges.

@@ -1,0 +1,26 @@
+schema: spec-driven
+
+context: |
+  Project: Personal professional portfolio (eobryandev.synit.top). Evolving from a static Next.js landing page to
+           a Turborepo monorepo: apps/web (Next.js) consuming apps/api (NestJS + Postgres).
+  Stack: Next.js 16 (standalone output, App Router), React 19, GSAP + @gsap/react, Spline, Tailwind, pnpm (+ Turborepo),
+         Biome, Vitest. Planned: NestJS, Postgres (CloudNativePG cluster pg-main, database eobryandev-portifolio), OCI Object Storage (public bucket for images).
+  Cloud: OCI (K3s, Argo CD GitOps, Traefik, Cloudflare DNS, Terraform + Ansible) in the sibling repo eobryandev-infra.
+  Conventions: docs/rules/coding.md (camelCase, kebab-case files, I-prefixed interfaces, T-prefixed types, explicit return types, pnpm only, lucide-react icons);
+               docs/rules/testing.md and linting.md. UI copy is pt-BR; code, commits and docs are in English.
+  Git: delivery-system conventions with the project's branch types: branches <type>/EOB-n-slug (feat|fix|hotfix|chore|docs|refactor|test|ci|perf|build|style|revert; legacy feature/story/task/ names exist only on the EOB-194 hotfix); level feature>story>task kept in git config; commits type(EOB-n): msg, lowercase imperative English.
+  Delivery: one OpenSpec change per [STORY]; change id = lowercase story ID + slug (e.g. eob-12-hero-api); each tasks.md item carries its Linear TASK ID.
+  Testing: developers write unit/integration tests (Vitest, Jest for Nest if ADR says so); QA owns E2E, regression, staging validation, production smoke test.
+
+rules:
+  proposal:
+    - Reference the Linear STORY ID and the acceptance criteria.
+    - State impact on the API contract, schema, security, observability and the existing specs (hero-3d, career-timeline, tech-stack, project-showcase).
+  specs:
+    - Write requirements with SHALL/MUST and every scenario as Given/When/Then, derived from the story acceptance criteria.
+  design:
+    - Include sections owned by Architect (technical), Designer (UI) and DBA (data) when relevant.
+    - Record decisions with an ADR link (docs/adr/) and list rejected alternatives.
+  tasks:
+    - One checkbox item per Linear TASK, prefixed with its ID, e.g. "- [ ] EOB-12 Add GET /hero endpoint (backend)".
+    - Name the owner role in parentheses; keep each item implementable in one task branch.
