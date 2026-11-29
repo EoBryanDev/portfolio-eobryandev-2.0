@@ -38,7 +38,7 @@ Hard constraint: everything fits the OCI Always Free plan (section 10).
 1. Infra preparation (infra gate, can run in parallel with 2-3): SEC-002 backup policy scoping -> bucket `portfolio-assets` (ADR 0003); read-only role + `REVOKE ... FROM PUBLIC` (ADR 0002); ADR 0011 security-list change (affects all apps).
 2. F1 Monorepo foundation (ADR 0001), including per-app Dockerfiles, CI scans (SR-CI-*), `.dockerignore`, removal of the unused `@splinetool/react-spline`, and the ephemeral validation workflow (ADR 0012).
 3. F2 API and DB foundation (Kysely, ADR 0005): Nest skeleton, `DatabaseModule` with `KYSELY_RO` / `KYSELY_OWNER`, versioning middleware, 405 middleware, problem filter, migrations, seed runner, health.
-4. F9 Deploy and environment wiring: manifests, Secrets, NetworkPolicies, AppProject, flags ConfigMap, dashboards and alerts.
+4. F9 Deploy and environment wiring: manifests, Secrets, NetworkPolicies, PSA labels, flags ConfigMap, dashboards and alerts.
 5. F4 Hero, F5 Tech stack, F6 Career, F8 Story section (behind `FEATURE_STORY_SECTION`). Seed finalization is blocked on the passage texts (OQ-2).
 6. F7 Projects with bucket images (needs step 1's bucket and uploaded images).
 
@@ -94,7 +94,7 @@ Naming follows docs/rules/coding.md: kebab-case files with role suffixes, `I`-pr
 - `next.config.ts`: a single `remotePatterns` entry for the bucket path, `maximumRedirects: 0`, SVG off, bounded sizes/qualities, long `minimumCacheTTL`, cache dir on an emptyDir.
 - `portrait: null` -> bundled `/hero-me.png`; project `image: null` -> "Sem Imagem" placeholder; load error -> hidden without layout shift.
 
-## 7. Kubernetes wiring (infra repo: web in `k8s/apps/apps/portfolio/`, API and migrator in `k8s/apps/apps/portfolio-api/`, AppProject `portfolio`)
+## 7. Kubernetes wiring (infra repo: web in `k8s/apps/apps/portfolio/`, API and migrator in `k8s/apps/apps/portfolio-api/`, both rendered by `root-app`)
 
 | Object | Notes |
 |---|---|
@@ -143,7 +143,7 @@ All three workloads use the SR-K8S-1 `securityContext`. Images are referenced by
 4. **DNS:** none.
 5. **Postgres** `k8s/apps/infra/postgres/manifests/provision-portfolio.yaml`: role `eobryandev_portifolio_ro` with grants and settings (ADR 0002, SR-DB-2/3), `REVOKE ALL ON DATABASE ... FROM PUBLIC`, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`; Secret `portfolio-db-ro` in ns `databases` (imperative).
 6. **App manifests** `k8s/apps/apps/portfolio/`: split into `web.yaml`, `api.yaml`, `migrate.yaml`, `network-policies.yaml`, `flags.yaml`, `middleware.yaml`; API and migrator manifests and their `images:` (`portfolio-api`, `portfolio-api-migrator`, OCIR, digest only) go in `k8s/apps/apps/portfolio-api/kustomization.yaml` instead (EOB-228, ADR 0004); switch web probes; add web env; add the security contexts.
-7. **Argo:** dedicated `Application` + `AppProject` `portfolio` (SR-GO-1); remove `apps/portfolio` from the root-app kustomization.
+7. **Argo:** `root-app` is always the parent (ADR 0004 detail 1, owner decision 2026-11-29). `apps/portfolio` and `apps/portfolio-api` are rendered through `k8s/apps/kustomization.yaml`; there is no app Application or AppProject (SR-GO-1 becomes a Cybersec residual). Only infra components such as `pg-main` have their own Application.
 8. **Secrets in ns `apps`** (imperative, README procedure SR-SEC-2): `portfolio-api` (ro URL) and `portfolio-api-migrator` (owner URL), FQDN host, `sslmode=require`; rotation runbook SR-SEC-3.
 9. **Observability:** dashboard JSON for both services and the PrometheusRule alerts in nfr.md section 5.
 10. **Namespace `apps`:** Pod Security Admission `warn` / `audit` = `restricted` (not `enforce`).
@@ -161,7 +161,7 @@ Full table in docs/architecture/nfr.md section 8. Summary of each infra change:
 | Read-only role, REVOKE | inside the existing Postgres; no storage or compute change |
 | New API Deployment + migrator Job | +50m / 128Mi requests (Job transient) on nodes already at the 4 OCPU / 24 GB quota; NFR-C8 headroom check before promotion; no new node, volume or LB |
 | Web optimizer | inside the existing web limits (512Mi); emptyDir 256Mi on the boot disk (200 GB block allowance untouched) |
-| NetworkPolicies, AppProject, ConfigMap, Traefik middleware | Kubernetes objects only, free |
+| NetworkPolicies, PSA labels, ConfigMap, Traefik middleware | Kubernetes objects only, free |
 | No staging (ADR 0012) | avoids about 150m / 350Mi of duplicate pods; validation runs on free GitHub runners |
 | Excluded on purpose | private LB or private networking options, OCI WAF/CDN, NAT gateway, vault, extra nodes, second LB: none are used |
 

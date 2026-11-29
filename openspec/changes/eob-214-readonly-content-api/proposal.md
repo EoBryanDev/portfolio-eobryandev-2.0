@@ -15,7 +15,7 @@ Acceptance criteria (FR-8, Linear EOB-214, ADR 0008, ADR 0010, SR-API-1..5/8, SR
 - Vitest + `unplugin-swc` integration tests (ADR 0006) that boot the app in-process and validate every response against `docs/api/openapi.yaml`.
 - `apps/api/Dockerfile` `runtime` target (turbo prune, Node 24 builder and distroless `nodejs24` runner, both pinned by digest, uid 1001), a reusable `api-image.yml` (arm64 build, Trivy image and config scan, SBOM, image checks), API path filters in `ci.yml`, and `api-deploy.yml` (push to `main`, digest bump in `oci-infra`, shared `gitops-portfolio` concurrency). Images are pushed to private OCIR repos, not GHCR (ADR 0014, owner decision 2026-11-29), and this story also moves the running web image from GHCR to OCIR without downtime (seed with the same digest, infra switch, pipeline switch, retention job).
 - The ephemeral environment (`tests/e2e/compose.ephemeral.yaml`, `ephemeral.yml`) also starts the API image with production-like hardening, and a Playwright `api` suite checks FR-8, health, headers and the contract against the built image.
-- Infra (repo `oci-infra`, infra gate): Argo AppProject/Application `portfolio` (EOB-208), API Deployment + ClusterIP Service + NetworkPolicy SR-NET-1 (EOB-228), alert `PortfolioApiProbed` (SR-OBS-2).
+- Infra (repo `oci-infra`, infra gate): Pod Security Admission labels on ns `apps` (EOB-208), `k8s/apps/apps/portfolio-api/` rendered by `root-app` with the API Deployment + ClusterIP Service + NetworkPolicy SR-NET-1 (EOB-228), alert `PortfolioApiProbed` (SR-OBS-2).
 - Contract clarification (decision D-214-2 = A, 2026-11-29, already applied to `docs/api/openapi.yaml`): `OPTIONS` 204 with `Allow`, `405` for `CONNECT`/`TRACE`, Node-rejected method tokens 400.
 
 ## Capabilities
