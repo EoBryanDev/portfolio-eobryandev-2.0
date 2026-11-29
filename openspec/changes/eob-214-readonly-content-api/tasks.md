@@ -37,7 +37,7 @@ Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` 
 - EOB-324 [infra] `terraform/modules/oci/registry.tf`: 3 `oci_artifacts_container_repository` (`is_public = false`, `is_immutable = true`), no users/groups/policies (DEC-0014-A = reuse of the synit credential); plan reviewed, applied by the owner (devops)
 - EOB-326 [infra] Ansible role `ocirpull`: idempotent `ocir-pull` dockerconfigjson Secret in ns `apps` from `OCIR_PULL_*` secrets (the synit credential), `no_log`; depends on EOB-324, EOB-325 and EOB-319 (devops)
 - EOB-328 [infra] Web registry switch: `web.yaml` placeholder and `kustomization.yaml` name/newName to OCIR with the same digest, `imagePullSecrets: ocir-pull` on the `portfolio-web` ServiceAccount, `maxUnavailable: 0`; starts the web merge freeze; depends on EOB-327 and EOB-326 (devops)
-- EOB-325 Threat model: AS-8, TB8, T-C3 to OCIR, new asset `ocir-pull`, verify the real scope of the reused synit OCIR user (recommend a dedicated repos-only user later if broader), token and API-key scopes and rotation (security)
+- [x] EOB-325 Threat model: AS-8, TB8, T-C3 to OCIR, new asset `ocir-pull`, verify the real scope of the reused synit OCIR user (recommend a dedicated repos-only user later if broader), token and API-key scopes and rotation (security)
 - EOB-332 Production check of the web move: pod `imageID` equals the OCIR digest, `/readyz` 200, revert path checked; depends on EOB-329 and EOB-328 (qa)
 - EOB-320 Cybersec gate for the API: SR-API-1..5/8/10, SR-K8S-1/2/4/5, SR-NET-1 and the API image scan evidence from CI (security)
 - EOB-208 Argo AppProject + Application `portfolio` (destination ns `apps` only, allowed kinds per ADR 0004), PSA `warn`/`audit` restricted labels on ns `apps` [infra] (devops)
