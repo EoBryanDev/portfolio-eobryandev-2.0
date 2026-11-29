@@ -1,7 +1,7 @@
-import type { ISeedTechCategory } from '../types';
+import type { ISeedTechCategoryRow } from '../../types';
 
 /** Transcribed 1:1 from apps/web/src/components/TechStack.tsx (icons Layers/Terminal/Users -> LAYERS/TERMINAL/USERS). */
-export const PRODUCTION_TECH_CATEGORIES: readonly ISeedTechCategory[] = [
+export const PRODUCTION_TECH_CATEGORIES: readonly ISeedTechCategoryRow[] = [
   {
     slug: 'fullstack',
     title: 'Fullstack',
