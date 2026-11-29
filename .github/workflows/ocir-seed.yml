@@ -1,0 +1,170 @@
+name: OCIR seed (copy deployed web image GHCR -> OCIR)
+
+# One-off, manual. Copies the currently deployed portfolio-web image from the public GHCR package
+# to the PRIVATE OCIR repo with the SAME digest (ADR 0014, decisions 4-5: tags are mutable labels,
+# deploys reference the digest). The copy is a registry-to-registry manifest copy
+# (`docker buildx imagetools create`), so the digest cannot change; it is asserted anyway.
+# Then Trivy scans the OCIR image BY DIGEST. Nothing is deployed and oci-infra is not touched
+# (the infra switch is EOB-328).
+#
+# Prerequisites (owner): repo variables OCIR_REGISTRY (phx.ocir.io), OCIR_NAMESPACE (axidysriu3ae);
+# repo secrets OCIR_USERNAME, OCIR_PASSWORD (github-cicd-user, push scope).
+
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: Source digest (sha256:...) on ghcr.io/eobryandev/portfolio-web; empty = the digest deployed in oci-infra
+        type: string
+        required: false
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: ocir-seed
+  cancel-in-progress: false
+
+env:
+  SOURCE_IMAGE: ghcr.io/eobryandev/portfolio-web
+  IMAGE_NAME: portfolio-web
+  # aquasec/trivy 0.76.2, pinned by digest (same as web-image.yml).
+  TRIVY_IMAGE: docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  INFRA_KUSTOMIZATION_URL: https://api.github.com/repos/EoBryanDev/oci-infra/contents/k8s/apps/apps/portfolio/kustomization.yaml
+
+jobs:
+  seed:
+    # workflow_dispatch can target any branch; only main may push to OCIR.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Require OCIR configuration (fail loudly before any login)
+        env:
+          OCIR_REGISTRY: ${{ vars.OCIR_REGISTRY }}
+          OCIR_NAMESPACE: ${{ vars.OCIR_NAMESPACE }}
+          OCIR_USERNAME: ${{ secrets.OCIR_USERNAME }}
+          OCIR_PASSWORD: ${{ secrets.OCIR_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$OCIR_REGISTRY" ] || missing="$missing vars.OCIR_REGISTRY"
+          [ -n "$OCIR_NAMESPACE" ] || missing="$missing vars.OCIR_NAMESPACE"
+          [ -n "$OCIR_USERNAME" ] || missing="$missing secrets.OCIR_USERNAME"
+          [ -n "$OCIR_PASSWORD" ] || missing="$missing secrets.OCIR_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::OCIR seed not configured, missing:$missing (see ADR 0014 owner steps)"
+            exit 1
+          fi
+
+      - name: Resolve the source digest
+        id: src
+        env:
+          INPUT_DIGEST: ${{ inputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          digest="$INPUT_DIGEST"
+          if [ -z "$digest" ]; then
+            # Public read of the deployed digest in the infra repo (images[] entry of portfolio-web).
+            body="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' "$INFRA_KUSTOMIZATION_URL")"
+            digest="$(printf '%s\n' "$body" | awk -v name="$SOURCE_IMAGE" '
+              /^- / { if (d != "" && n == name) { print d; exit } d = ""; n = "" }
+              { line = $0; sub(/^- /, "  ", line) }
+              line ~ /^  digest:/ { d = line; sub(/^  digest:[ ]*/, "", d) }
+              line ~ /^  name:/ { n = line; sub(/^  name:[ ]*/, "", n) }
+              END { if (d != "" && n == name) print d }')"
+          fi
+          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::invalid or missing source digest '$digest'"
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "source: $SOURCE_IMAGE@$digest"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to OCIR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.OCIR_REGISTRY }}
+          username: ${{ secrets.OCIR_USERNAME }}
+          password: ${{ secrets.OCIR_PASSWORD }}
+
+      - name: Copy GHCR -> OCIR (seed-<12 hex> is only a label)
+        id: copy
+        env:
+          DIGEST: ${{ steps.src.outputs.digest }}
+          TARGET: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/portfolio-web
+        run: |
+          set -euo pipefail
+          tag="seed-$(printf '%s' "${DIGEST#sha256:}" | cut -c1-12)"
+          docker buildx imagetools create --tag "$TARGET:$tag" "$SOURCE_IMAGE@$DIGEST"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Assert the OCIR digest equals the source digest
+        id: verify
+        env:
+          DIGEST: ${{ steps.src.outputs.digest }}
+          TARGET: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/portfolio-web
+          TAG: ${{ steps.copy.outputs.tag }}
+        run: |
+          set -euo pipefail
+          copied="$(docker buildx imagetools inspect "$TARGET:$TAG" --format '{{.Manifest.Digest}}')"
+          source="$(docker buildx imagetools inspect "$SOURCE_IMAGE@$DIGEST" --format '{{.Manifest.Digest}}')"
+          echo "source=$source copied=$copied expected=$DIGEST"
+          if [ "$source" != "$DIGEST" ] || [ "$copied" != "$DIGEST" ]; then
+            echo "::error::digest mismatch: expected $DIGEST, source $source, OCIR $copied"
+            exit 1
+          fi
+
+      - name: Trivy scan of the OCIR image by digest (fail on fixable HIGH/CRITICAL)
+        id: trivy
+        env:
+          DIGEST: ${{ steps.src.outputs.digest }}
+          TARGET: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/portfolio-web
+          TRIVY_USERNAME: ${{ secrets.OCIR_USERNAME }}
+          TRIVY_PASSWORD: ${{ secrets.OCIR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reports"
+          set +e
+          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$RUNNER_TEMP:/work" "$TRIVY_IMAGE" image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --format table --output /work/reports/trivy-ocir-seed.txt "$TARGET@$DIGEST"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/reports/trivy-ocir-seed.txt" || true
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Job summary
+        if: always()
+        env:
+          DIGEST: ${{ steps.src.outputs.digest }}
+          TARGET: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/portfolio-web
+          TAG: ${{ steps.copy.outputs.tag }}
+          VERIFY: ${{ steps.verify.outcome }}
+          TRIVY: ${{ steps.trivy.outcome }}
+        run: |
+          {
+            echo "## OCIR seed"
+            echo
+            echo "| Item | Value |"
+            echo "| --- | --- |"
+            echo "| Source | \`$SOURCE_IMAGE@$DIGEST\` |"
+            echo "| Target | \`$TARGET@$DIGEST\` |"
+            echo "| Label tag | \`${TAG:-not created}\` |"
+            echo "| Digest identical | ${VERIFY:-skipped} |"
+            echo "| Trivy (HIGH,CRITICAL, unfixed ignored) | ${TRIVY:-skipped} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/reports/trivy-ocir-seed.txt" ]; then
+            {
+              echo
+              echo '```'
+              head -c 20000 "$RUNNER_TEMP/reports/trivy-ocir-seed.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
