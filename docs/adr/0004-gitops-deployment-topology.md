@@ -1,6 +1,6 @@
 # 0004 - GitOps deployment topology for web, api and migrations
 
-- Status: accepted (user constraints: GHCR + kustomize tag bump + Argo, production-only per ADR 0012). Details 1-6 are binding unless DevOps raises an objection.
+- Status: accepted; registry part superseded by ADR 0014 (OCIR instead of GHCR, owner decision 2026-11-29). User constraints: kustomize digest bump + Argo, production-only per ADR 0012. Details 1-6 are binding unless DevOps raises an objection.
 - Date: 2026-11-28
 
 ## Context
@@ -8,9 +8,9 @@ Today `docker-deploy.yml` builds `ghcr.io/eobryandev/portfolio-web:<sha>` on ARM
 
 ## Decision
 - Three images, `linux/arm64`, tagged with the short git SHA; `:latest` is no longer pushed (SEC-009, SR-GO-3):
-  - `ghcr.io/eobryandev/portfolio-web` (apps/web)
-  - `ghcr.io/eobryandev/portfolio-api` (apps/api `runtime` target, no migration tooling inside)
-  - `ghcr.io/eobryandev/portfolio-api-migrator` (apps/api `migrator` target: programmatic migrations + idempotent seed, then exit)
+  - `<region-key>.ocir.io/<ns>/portfolio-web` (apps/web; today still `ghcr.io/eobryandev/portfolio-web` until the ADR 0014 migration)
+  - `<region-key>.ocir.io/<ns>/portfolio-api` (apps/api `runtime` target, no migration tooling inside)
+  - `<region-key>.ocir.io/<ns>/portfolio-api-migrator` (apps/api `migrator` target: programmatic migrations + idempotent seed, then exit)
 - All manifests live in `k8s/apps/apps/portfolio/`; CI bumps only the matching `images[]` entries, by digest (or by immutable SHA tag).
 - Namespace `apps`; API is a `ClusterIP` Service with NetworkPolicies (ADR 0008).
 

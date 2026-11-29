@@ -17,8 +17,8 @@ Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` 
 ## 3. Image and pipelines
 
 - [ ] EOB-252 `apps/api/Dockerfile` target `runtime` (turbo prune, Node 24 slim builder and distroless `nodejs24` runner pinned by digest, `pnpm deploy --prod`, `USER 1001:1001`, OTel preload in `CMD`), `.dockerignore` entries; image <= 250 MB, starts and answers `/readyz` within 10 s (devops)
-- [ ] EOB-317 `api-image.yml` reusable workflow (arm64 build, Trivy image scan fixable HIGH/CRITICAL, Trivy config scan, CycloneDX SBOM, no shell/package manager, uid 1001, Node 24 checks, optional push by SHA with digest output) and `ci.yml` API path filter (`apps/api/**`, `docs/api/openapi.yaml`, lockfile, workspace and turbo config, `api-image.yml`) running API verify + image scan only when it matches (devops)
-- [ ] EOB-264 `api-deploy.yml` (push to `main` with the API path filters, audit, `api-image.yml` push `:<sha>` without `:latest`, bump job in environment `production-gitops` with `concurrency: gitops-portfolio`, `git pull --rebase`, digest bump of `portfolio-api` only, diff assertion), SHA-pinned actions, `permissions: contents: read` (devops)
+- [ ] EOB-317 `api-image.yml` reusable workflow (arm64 build, Trivy image scan fixable HIGH/CRITICAL, Trivy config scan, CycloneDX SBOM, no shell/package manager, uid 1001, Node 24 checks, optional push by SHA to OCIR (`<registry>/<ns>/portfolio-api`, ADR 0014; secrets passed explicitly, no `packages: write`) with digest output) and `ci.yml` API path filter (`apps/api/**`, `docs/api/openapi.yaml`, lockfile, workspace and turbo config, `api-image.yml`) running API verify + image scan only when it matches (devops)
+- [ ] EOB-264 `api-deploy.yml` (push to `main` with the API path filters, audit, `api-image.yml` push `:<sha>` without `:latest`, bump job in environment `production-gitops` with `concurrency: gitops-portfolio`, `git pull --rebase`, digest bump of the OCIR `portfolio-api` entry only, diff assertion; push job in environment `production-image`), SHA-pinned actions, `permissions: contents: read` (devops)
 
 ## 4. Ephemeral environment
 
@@ -27,11 +27,11 @@ Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` 
 
 ## 5. Release / infra (tracked in Linear, executed after the story and feature PRs are merged; not part of this change's checklist)
 
-- EOB-319 Owner prerequisites: set the GHCR package `portfolio-api` public after its first push (or before the infra PR merges), add the API jobs to the required checks of the feature branch and `main` (devops, owner action)
+- EOB-319 Owner prerequisites (ADR 0014): approve and apply the infra Terraform for the OCIR repos and the `ocir-push-portfolio` user, generate its auth token, create environment `production-image` with `OCIR_USERNAME`/`OCIR_AUTH_TOKEN` and variables `OCIR_REGISTRY`/`OCIR_NAMESPACE`, `ocir-pull` Secret only if DEC-0014-1 = private; add the API jobs to the required checks of the feature branch and `main` (devops, owner action)
 - EOB-320 Cybersec gate for the API: SR-API-1..5/8/10, SR-K8S-1/2/4/5, SR-NET-1 and the API image scan evidence from CI (security)
 - EOB-208 Argo AppProject + Application `portfolio` (destination ns `apps` only, allowed kinds per ADR 0004), PSA `warn`/`audit` restricted labels on ns `apps` [infra] (devops)
-- EOB-228 `portfolio-api` Deployment (SR-K8S-1/2, probes, startup probe, NFR-C2 resources, `preStop` sleep, digest + `IfNotPresent`, own ServiceAccount, wave 0), ClusterIP Service 80 -> 3001, NetworkPolicy SR-NET-1 with the probe allowance verified; PR validated by `kustomize build`, schema and Trivy config; merged after the infra gate and after the first image push [infra] (devops)
+- EOB-228 `portfolio-api` Deployment (SR-K8S-1/2, probes, startup probe, NFR-C2 resources, `preStop` sleep, digest + `IfNotPresent` from the OCIR path, own ServiceAccount (with `imagePullSecrets: ocir-pull` only if DEC-0014-1 = private), wave 0), ClusterIP Service 80 -> 3001, NetworkPolicy SR-NET-1 with the probe allowance verified; PR validated by `kustomize build`, schema and Trivy config; merged after the infra gate and after the first image push [infra] (devops)
 - EOB-321 PrometheusRule `PortfolioApiProbed` (any 405 in 10 min, SR-OBS-2) and the API entry of `PortfolioPodRestarts`, runbook links [infra] (devops)
 - EOB-274 Production SR-NET-4: unlabelled ephemeral pod times out on the API Service; API pod cannot reach `https://example.com` or IMDS; no IngressRoute or DNS record for the API (qa)
-- EOB-322 Production API smoke from the web pod (`kubectl exec` with the node binary): `GET /healthz` and `/readyz` 200, `POST`/`DELETE` on `/hero` and an unknown path 405 with `Allow`, headers; pod spec and digest check; node requests within NFR-C8 (qa)
+- EOB-322 Production API smoke from the web pod (`kubectl exec` with the node binary): `GET /healthz` and `/readyz` 200, `POST`/`DELETE` on `/hero` and an unknown path 405 with `Allow`, headers; pod spec and digest check (image from OCIR, `imageID` equals the pushed digest); node requests within NFR-C8 (qa)
 - EOB-323 30-minute alert watch after the API rollout (devops)

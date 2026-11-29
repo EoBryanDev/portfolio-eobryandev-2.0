@@ -73,7 +73,7 @@ One global exception filter and one problem builder shared with the raw middlewa
 
 ### T10. CI and deploy pipeline (SR-CI-7, ADR 0004)
 - `ci.yml`: the `api` filter also matches `docs/api/openapi.yaml`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, root `package.json`, `.github/workflows/(api-image|ci)\.yml`; API lint/typecheck/test/build and `api-image.yml` (no push) run only when it is true. A change only in `apps/api` does not run the web image build, and vice versa.
-- `api-deploy.yml`: push to `main` with the API path filters -> audit -> `api-image.yml` push `:<sha>` (no `:latest`) -> bump job in environment `production-gitops` (fine-grained `INFRA_PAT`, `concurrency: gitops-portfolio` shared with `web-deploy.yml`, `git pull --rebase`, `kustomize edit set image ghcr.io/eobryandev/portfolio-api=...@<digest>`, diff assertion on `k8s/apps/apps/portfolio/kustomization.yaml` only). SHA-pinned actions, top-level `permissions: contents: read`.
+- `api-deploy.yml`: push to `main` with the API path filters -> audit -> `api-image.yml` push `:<sha>` (no `:latest`) -> bump job in environment `production-gitops` (fine-grained `INFRA_PAT`, `concurrency: gitops-portfolio` shared with `web-deploy.yml`, `git pull --rebase`, `kustomize edit set image <registry>/<ns>/portfolio-api=...@<digest>` (OCIR, ADR 0014; login with `OCIR_USERNAME`/`OCIR_AUTH_TOKEN` from environment `production-image`), diff assertion on `k8s/apps/apps/portfolio/kustomization.yaml` only). SHA-pinned actions, top-level `permissions: contents: read`.
 
 ### T11. Ephemeral environment (ADR 0012)
 - `compose.ephemeral.yaml`: service `api` from the PR image (`pull_policy: never`), `user 1001:1001`, `read_only`, `tmpfs /tmp`, `cap_drop ALL`, `no-new-privileges`, `OTEL_SDK_DISABLED=true`, port `127.0.0.1:${API_PORT:-3002}:3001` (3001 is already the baseline web host port), healthcheck with `/nodejs/bin/node -e fetch('http://127.0.0.1:3001/readyz')`. The web does not depend on it yet (`FEATURE_CONTENT_API` off).
@@ -94,7 +94,7 @@ One global exception filter and one problem builder shared with the raw middlewa
 | After | 840m (42 %) | 1472Mi (12.3 %) | NFR-C8: <= 80 % / <= 75 % |
 | During a rollout (`maxSurge: 1`) | 890m (44.5 %) | 1600Mi (13.4 %) | transient |
 
-No LB listener, DNS record, block volume, Object Storage requests or paid service. GHCR (public) and GitHub-hosted arm runners are free. If the scheduler places the pod on the other node, NFR-C8 is checked there with `kubectl describe nodes` before promotion.
+No LB listener, DNS record, block volume, Object Storage requests or paid service. GitHub-hosted arm runners are free. The API and migrator images go to OCIR (ADR 0014): storage is billed as Object Storage and must fit the ADR 0014 budget (at most 5 GB, mandatory retention); whether it counts against the 20 GB Always Free allowance is NOT VERIFIED. If the scheduler places the pod on the other node, NFR-C8 is checked there with `kubectl describe nodes` before promotion.
 
 ## Risks / Trade-offs
 
@@ -102,14 +102,15 @@ No LB listener, DNS record, block volume, Object Storage requests or paid servic
 |---|---|
 | NetworkPolicy is first enforced in production (no staging) | SR-NET-4 in the production smoke test; revert path; policy selects only `app: portfolio-api` |
 | K3s netpol controller blocks kubelet probes, pod never ready | first rollout watched; documented `ipBlock` fallback; `maxUnavailable: 0` means nothing else is affected |
-| New GHCR package `portfolio-api` is created private, image pull fails | owner sets the package public before the infra PR merges (release prerequisite) |
+| OCIR repo `portfolio-api` missing, private without pull secret, or tag immutability rejects a re-push | repos created by Terraform before the first push (EOB-319); visibility per DEC-0014-1; re-runs push a new SHA only |
+| OCIR storage grows per commit | retention per DEC-0014-3 before the API pipeline runs regularly |
 | `/readyz` without database check (D-214-1) hides DB faults | no content route exists until EOB-217 adds the check |
 | Two image workflows drift apart | follow-up to consolidate after the epic |
 | Node answers unknown method tokens with 400, not 405 | not a write path; documented in the contract |
 
 ## Migration Plan
 
-Release order after the story and feature PRs merge (no checkboxes in tasks.md): owner prerequisites (GHCR visibility, required checks) -> Cybersec gate -> feature merge into `main` (production gate) pushes the API image and bumps its digest (no workload uses it yet) -> EOB-208 AppProject/Application (infra gate) -> EOB-228 API manifests (infra gate) -> production smoke (SR-NET-4, API checks) -> 30-minute alert watch. Rollback: `git revert` of the EOB-228 merge removes the API; the web is unaffected because it does not call the API yet.
+Release order after the story and feature PRs merge (no checkboxes in tasks.md): owner prerequisites (OCIR repos, push token and GitHub secrets per ADR 0014, required checks) -> Cybersec gate -> feature merge into `main` (production gate) pushes the API image and bumps its digest (no workload uses it yet) -> EOB-208 AppProject/Application (infra gate) -> EOB-228 API manifests (infra gate) -> production smoke (SR-NET-4, API checks) -> 30-minute alert watch. Rollback: `git revert` of the EOB-228 merge removes the API; the web is unaffected because it does not call the API yet.
 
 ## Decisions recorded (owner, 2026-11-29)
 
@@ -129,3 +130,18 @@ Release order after the story and feature PRs merge (no checkboxes in tasks.md):
 - SR-NET-3 web NetworkPolicy (ingress from Traefik, egress except private ranges/IMDS): affects the live web and its optimizer egress; place it with EOB-207 or a web hardening task (Product Owner).
 - SR-NET-2 migrator policy with EOB-227 (EOB-221).
 - Consolidate `web-image.yml` and `api-image.yml` into one reusable workflow after the epic.
+
+## Registry move to OCIR (ADR 0014, pending DEC-0014-1..5)
+
+The API and migrator images are pushed to OCIR from their first push (EOB-317, EOB-264, EOB-265, EOB-228 and EOB-322 were updated in tasks.md). The running web image moves through its own ordered steps. If DEC-0014-2 = A, these tasks belong to a separate story, not this change. Tasks for the Product Owner to create:
+
+| Task | Role | Depends on |
+|---|---|---|
+| [infra] Terraform: 3 OCIR repos (`is_immutable`, `is_public` per DEC-0014-1) + `ocir-push-portfolio` user/group/policy scoped to the repos (+ `ocir-pull-portfolio` if private) | devops | DEC-0014-1 |
+| Owner OCIR prerequisites (ADR 0014 pt-BR steps 1-5), replaces the GHCR part of EOB-319 | owner | infra Terraform |
+| `ocir-seed.yml`: copy the deployed web digest GHCR -> OCIR, assert the same digest, Trivy scan | devops | owner prerequisites |
+| [infra] `web.yaml` placeholder + `kustomization.yaml` name/newName to OCIR, same digest (+ SA `imagePullSecrets` if private); web merge freeze starts | devops | seed |
+| `web-image.yml` / `web-deploy.yml` / `ephemeral.yml` switch to OCIR, drop `packages: write`; freeze ends on the first OCIR bump | devops | infra switch merged |
+| Image retention per DEC-0014-3 (keep last 10 + deployed + previous) | devops | pipeline switch |
+| Threat model update AS-8, TB8, T-C3; review of the token scopes | security | infra Terraform |
+| Production check: `imageID` equals the OCIR digest, `/readyz` 200, rollback dry run | qa | pipeline switch |

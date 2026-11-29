@@ -15,7 +15,7 @@ The API runtime image SHALL be built from `apps/api/Dockerfile` target `runtime`
 - **AND** the SBOM and the scan report are uploaded as workflow artifacts
 
 ### Requirement: A change only in apps/api runs only the API pipeline
-CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract or shared workspace files change, and MUST NOT build or deploy the web image for a change limited to `apps/api`. The API deploy MUST push an immutable SHA tag (never `:latest`) and bump only the `portfolio-api` image digest in the GitOps repository.
+CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract or shared workspace files change, and MUST NOT build or deploy the web image for a change limited to `apps/api`. The API deploy MUST push an immutable SHA tag (never `:latest`) to the OCIR repository `portfolio-api` (ADR 0014) and bump only the `portfolio-api` image digest in the GitOps repository.
 
 #### Scenario: API-only pull request
 - **GIVEN** a pull request that changes only files under `apps/api/`
@@ -26,7 +26,7 @@ CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract
 #### Scenario: API deploy bumps only the API digest
 - **GIVEN** a push to `main` that changes `apps/api/`
 - **WHEN** `api-deploy.yml` runs
-- **THEN** the image is pushed as `ghcr.io/eobryandev/portfolio-api:<short-sha>` without `:latest`
+- **THEN** the image is pushed to OCIR as `<region-key>.ocir.io/<tenancy-namespace>/portfolio-api:<short-sha>` without `:latest`
 - **AND** the bump commit changes only the `portfolio-api` entry of `k8s/apps/apps/portfolio/kustomization.yaml`
 
 ## MODIFIED Requirements
