@@ -127,6 +127,19 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -v "$GITHUB_WORKSPACE:/repo:ro" "$GITLEAKS_IMAGE" \
             git /repo --log-opts="origin/${BASE_REF}..HEAD" --redact --verbose --exit-code 1
 
+  ocir-retention-tests:
+    name: OCIR retention selection tests
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Unit tests (keep-set selection, no network, no secrets)
+        run: python3 -I -m unittest discover -s tests/ocir-retention
+
   secrets-reference:
     name: OCIR/OCI secrets referenced only by allowed workflows
     runs-on: ubuntu-24.04-arm
@@ -252,7 +265,7 @@ jobs:
   ci-result:
     # Single required check: skipped conditional jobs count as success, any failure blocks.
     if: always()
-    needs: [changes, verify, sca, secrets, secrets-reference, codeql, web-image, api-image, api-integration]
+    needs: [changes, verify, sca, secrets, secrets-reference, ocir-retention-tests, codeql, web-image, api-image, api-integration]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
