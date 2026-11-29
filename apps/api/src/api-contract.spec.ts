@@ -163,7 +163,10 @@ describe('API contract (production configureApp chain)', () => {
       expect(body.type).toBe(`${PROBLEM_TYPE_BASE}/unsupported-api-version`);
       expect(body.supportedVersions).toEqual(['1']);
       if (value.length > 0) {
-        expect(text).not.toContain(value);
+        // requestId is a random UUID: it can contain short values such as "-1" by chance,
+        // so the "not echoed" check ignores it.
+        const { requestId: _requestId, ...echoed } = body;
+        expect(JSON.stringify(echoed)).not.toContain(value);
       }
     });
 

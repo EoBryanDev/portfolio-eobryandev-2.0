@@ -173,7 +173,12 @@ test.describe('X-API-Version', () => {
         'Problem',
       );
       expect(body.supportedVersions).toEqual(['1']);
-      if (value.length > 2) expect(JSON.stringify(body)).not.toContain(value);
+      // requestId is a random UUID and can contain short values by chance: ignore it here.
+      const { requestId: _requestId, ...echoed } = body as Record<
+        string,
+        unknown
+      >;
+      if (value.length > 2) expect(JSON.stringify(echoed)).not.toContain(value);
     });
   }
 });
