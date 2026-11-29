@@ -34,6 +34,7 @@ export function readOnlyMethodsMiddleware(
   const problem = buildProblem(405, req.originalUrl ?? req.url, requestId);
   res
     .status(405)
+    .setHeader('Cache-Control', 'no-store')
     .setHeader('Content-Type', PROBLEM_CONTENT_TYPE)
     .send(JSON.stringify(problem));
 }
@@ -55,6 +56,7 @@ export function handleConnect(
       'HTTP/1.1 405 Method Not Allowed',
       `Allow: ${ALLOW_HEADER_VALUE}`,
       `Content-Type: ${PROBLEM_CONTENT_TYPE}`,
+      'Cache-Control: no-store',
       `Content-Length: ${Buffer.byteLength(payload)}`,
       `${REQUEST_ID_HEADER}: ${requestId}`,
       'X-Content-Type-Options: nosniff',

@@ -60,6 +60,7 @@ export function versionMiddleware(
     };
     res
       .status(400)
+      .setHeader('Cache-Control', 'no-store')
       .setHeader('Content-Type', PROBLEM_CONTENT_TYPE)
       .send(JSON.stringify(problem));
     return;
