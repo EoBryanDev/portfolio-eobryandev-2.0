@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { baseHeadersMiddleware } from './http/base-headers.middleware';
 import { ProblemFilter } from './http/problem.filter';
 import { requestIdMiddleware } from './http/request-id.middleware';
+import { accessLogMiddleware } from './observability/access-log.middleware';
 
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -17,6 +18,7 @@ export function configureApp(app: INestApplication): void {
   instance.disable('x-powered-by');
 
   app.use(requestIdMiddleware);
+  app.use(accessLogMiddleware);
   app.use(baseHeadersMiddleware);
   app.useGlobalFilters(new ProblemFilter());
 
