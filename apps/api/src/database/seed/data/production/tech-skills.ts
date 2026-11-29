@@ -1,7 +1,7 @@
-import type { ISeedTechSkill } from '../types';
+import type { ISeedTechSkillRow } from '../../types';
 
 /** Transcribed 1:1 from apps/web/src/components/TechStack.tsx; levels Avançado/Intermediário/Básico -> ADVANCED/INTERMEDIATE/BASIC. */
-export const PRODUCTION_TECH_SKILLS: readonly ISeedTechSkill[] = [
+export const PRODUCTION_TECH_SKILLS: readonly ISeedTechSkillRow[] = [
   {
     category_slug: 'fullstack',
     name: 'Node.js / Express',

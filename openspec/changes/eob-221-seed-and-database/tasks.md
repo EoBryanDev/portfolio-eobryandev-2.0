@@ -17,7 +17,7 @@ Owner decisions D-221-1..4 and D-221-6 (2026-11-29) are applied (design.md). Exi
 ## 3. Image, ephemeral and CI
 
 - [x] EOB-265 `api-image.yml` checks for the migrator entrypoint (file present, container with migrator args exits 0 against CI Postgres); `tests/e2e/db/init.sql` (both roles, limits, SR-DB-3 settings), compose services `postgres` (pinned by digest), `migrator` (API image, migrator args, `SEED_PROFILE=ci`) and `api` (`depends_on` migrator completed successfully, ro URL); `ephemeral.yml` waits for them and uploads logs (devops)
-- [ ] EOB-266 Integration tests: up/down/up on empty and seeded DB with NFR-M5 introspection; seed twice = no change; two concurrent seeds (second waits, no change); bad-data matrix (foreign image host, wrong prefix, `http://`, `javascript:`, `<script>`/`<b>`, `\u0007`) -> exit 1 and identical dump; deferred `sort_order` failure at COMMIT -> nothing written; read-only role denied INSERT/UPDATE/DELETE/TRUNCATE/CREATE/TEMP (SR-DB-6); `/readyz` 503 before and 200 after migration (qa)
+- [x] EOB-266 Integration tests: up/down/up on empty and seeded DB with NFR-M5 introspection; seed twice = no change; two concurrent seeds (second waits, no change); bad-data matrix (foreign image host, wrong prefix, `http://`, `javascript:`, `<script>`/`<b>`, `\u0007`) -> exit 1 and identical dump; deferred `sort_order` failure at COMMIT -> nothing written; read-only role denied INSERT/UPDATE/DELETE/TRUNCATE/CREATE/TEMP (SR-DB-6); `/readyz` 503 before and 200 after migration (qa)
 
 ## 4. Documentation
 

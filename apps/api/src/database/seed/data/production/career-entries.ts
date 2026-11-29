@@ -1,7 +1,7 @@
-import type { ISeedCareerEntry } from '../types';
+import type { ISeedCareerEntryRow } from '../../types';
 
 /** Transcribed 1:1 from apps/web/src/components/CareerTimeline.tsx (D-221-4). */
-export const PRODUCTION_CAREER_ENTRIES: readonly ISeedCareerEntry[] = [
+export const PRODUCTION_CAREER_ENTRIES: readonly ISeedCareerEntryRow[] = [
   {
     slug: 'role-senior',
     type: 'WORK',

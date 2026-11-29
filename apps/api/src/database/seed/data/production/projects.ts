@@ -1,7 +1,7 @@
-import type { ISeedProject } from '../types';
+import type { ISeedProjectRow } from '../../types';
 
 /** Transcribed 1:1 from apps/web/src/components/ProjectShowcase.tsx. '' links are stored NULL; no project has an image yet. */
-export const PRODUCTION_PROJECTS: readonly ISeedProject[] = [
+export const PRODUCTION_PROJECTS: readonly ISeedProjectRow[] = [
   {
     slug: 'project-synit',
     title: 'Synit e-commerce',

@@ -1,4 +1,4 @@
-import type { ISeedData } from '../types';
+import type { ISeedData } from '../../types';
 import { PRODUCTION_CAREER_ENTRIES } from './career-entries';
 import { PRODUCTION_PROFILES } from './profiles';
 import { PRODUCTION_PROJECTS } from './projects';

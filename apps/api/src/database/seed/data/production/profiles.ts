@@ -1,4 +1,4 @@
-import type { ISeedProfile } from '../types';
+import type { ISeedProfileRow } from '../../types';
 
 /**
  * Portrait = apps/web/public/hero-me.png re-encoded by scripts/assets/prepare-image.mjs
@@ -6,7 +6,7 @@ import type { ISeedProfile } from '../types';
  * The object is uploaded by the owner (EOB-215) under the same key.
  * URL = ASSETS_BASE_URL + 'profile/main.535651d8.webp' (D-221-6).
  */
-export const PRODUCTION_PROFILES: readonly ISeedProfile[] = [
+export const PRODUCTION_PROFILES: readonly ISeedProfileRow[] = [
   {
     slug: 'main',
     location: 'Itu, São Paulo, Brasil.',
