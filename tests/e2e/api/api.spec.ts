@@ -11,7 +11,7 @@ const ALLOW = 'GET, HEAD, OPTIONS';
 const PROBLEM_BASE = 'https://eobryandev.synit.top/problems';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LEAK =
-  /(\bat \S+ \(|\.ts:\d+|node_modules|\/app\/|\/etc\/|SELECT |stack|Error:|TOKEN|password|secret)/i;
+  /(\bat \S+ \(|\.ts:\d+|node_modules|\/app\/|\/etc\/|SELECT |(?<![-\w])stack|Error:|TOKEN|password|secret)/i;
 
 interface IProblem {
   type: string;
@@ -235,5 +235,76 @@ test.describe('headers and request id', () => {
     const body = await expectProblem(res, 404, 'not-found', 'Problem');
     expect(body.requestId).toBe('rid-1');
     expect(body.instance).toBe('/nope');
+  });
+});
+
+// EOB-340: the five content endpoints against the built image seeded with the `ci` profile
+// (production content plus 3 `dev-` story passages).
+const CONTENT: ReadonlyArray<readonly [string, string]> = [
+  ['/hero', 'Hero'],
+  ['/career', 'Career'],
+  ['/tech-stack', 'TechStack'],
+  ['/projects', 'Projects'],
+  ['/story-passages', 'StoryPassages'],
+];
+
+test.describe('content endpoints', () => {
+  for (const [path, schema] of CONTENT) {
+    test.describe(path, () => {
+      test('GET 200, schema, strong ETag, Cache-Control, Vary', async ({
+        request,
+      }) => {
+        const res = await request.get(path);
+        expect(res.status()).toBe(200);
+        expect(res.headers()['content-type']).toContain('application/json');
+        expect(res.headers()['cache-control']).toBe('public, max-age=60');
+        expect(res.headers().vary).toContain('X-API-Version');
+        expect(res.headers().etag).toMatch(/^"[A-Za-z0-9_-]{43}"$/);
+        expectValid(schema, await res.json());
+      });
+
+      test('If-None-Match -> 304 without body, HEAD 200 without body', async ({
+        request,
+      }) => {
+        const first = await request.get(path);
+        const etag = first.headers().etag as string;
+        const cond = await request.get(path, {
+          headers: { 'If-None-Match': etag },
+        });
+        expect(cond.status()).toBe(304);
+        expect((await cond.body()).length).toBe(0);
+        expect(cond.headers().etag).toBe(etag);
+
+        const head = await request.head(path);
+        expect(head.status()).toBe(200);
+        expect(head.headers().etag).toBe(etag);
+        expect((await head.body()).length).toBe(0);
+      });
+
+      test('unsupported version -> 400 problem', async ({ request }) => {
+        const res = await request.get(path, {
+          headers: { 'X-API-Version': '2' },
+        });
+        await expectProblem(res, 400, 'unsupported-api-version', 'Problem');
+      });
+
+      test('POST -> 405 with Allow', async ({ request }) => {
+        const res = await request.post(path, { data: { a: 1 } });
+        expect(res.headers().allow).toBe(ALLOW);
+        await expectProblem(res, 405, 'method-not-allowed', 'Problem');
+      });
+    });
+  }
+
+  test('story passages: the ci profile serves exactly 3 dev- passages', async ({
+    request,
+  }) => {
+    const body = (await (await request.get('/story-passages')).json()) as {
+      passages: Array<{ id: string; order: number }>;
+    };
+    expect(body.passages).toHaveLength(3);
+    expect(body.passages.every((p) => p.id.startsWith('dev-'))).toBe(true);
+    const orders = body.passages.map((p) => p.order);
+    expect([...orders].sort((x, y) => x - y)).toEqual(orders);
   });
 });
