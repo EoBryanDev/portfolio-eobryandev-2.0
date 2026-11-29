@@ -70,24 +70,49 @@ services:
       retries: 24
       start_period: 5s
 
-  # --- Extension points (not active; enable when apps/api lands) ---------------
-  # postgres:
-  #   image: postgres:17
-  #   environment:
-  #     POSTGRES_PASSWORD: ephemeral-only-not-a-secret
-  #     POSTGRES_DB: portfolio
-  #   tmpfs: [/var/lib/postgresql/data]
-  #   healthcheck:
-  #     test: [CMD-SHELL, "pg_isready -U postgres -d portfolio"]
-  #     interval: 3s
-  #     retries: 20
-  #
-  # migrator:
-  #   image: ${API_IMAGE:-portfolio-api:pr}
-  #   command: [migrate]
-  #   depends_on:
-  #     postgres: { condition: service_healthy }
-  #   restart: "no"
+  # Postgres (EOB-265, design D-221-3): postgres:17 pinned by digest (same digest as ci.yml),
+  # roles and role settings from db/init.sql (mirror of provision-portfolio*.yaml, SR-DB-3).
+  postgres:
+    image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_PASSWORD: ephemeral-only-not-a-secret
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # init.sql creates the database last, so readiness means the init finished
+      test: [CMD-SHELL, "pg_isready -U postgres -d eobryandev-portifolio"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  # Migrator: the PR API image with the migrator args (distroless entrypoint is node), owner URL.
+  migrator:
+    image: ${API_IMAGE:-portfolio-api:pr}
+    pull_policy: never
+    command:
+      - --max-old-space-size=160
+      - --import
+      - ./dist/observability/otel.js
+      - dist/database/migrator/main.js
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      NODE_ENV: production
+      OTEL_SDK_DISABLED: "true"
+      SEED_PROFILE: ci
+      DATABASE_URL: postgresql://eobryandev_portifolio_app:ephemeral-app-pw@postgres:5432/eobryandev-portifolio?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
 
   # API (EOB-214, ADR 0012): PR image, hardened like the production pod.
   # Host port 3002 (3001 is the baseline web); the web does not depend on it yet.
@@ -111,6 +136,10 @@ services:
       PORT: "3001"
       HOST: 0.0.0.0
       OTEL_SDK_DISABLED: "true"
+      # read-only role (SR-DB-3/5); sslmode=disable only because the DB is a local container
+      DATABASE_URL: postgresql://eobryandev_portifolio_ro:ephemeral-ro-pw@postgres:5432/eobryandev-portifolio?sslmode=disable
+    depends_on:
+      migrator: { condition: service_completed_successfully }
     ports:
       - "127.0.0.1:${API_PORT:-3002}:3001"
     cpus: 0.3
