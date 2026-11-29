@@ -48,7 +48,7 @@ services:
       timeout: 3s
       retries: 24
       start_period: 5s
-    # depends_on:            # extension points (EOB-195 API / Postgres)
+    # depends_on:            # extension points (Postgres)
     #   api: { condition: service_healthy }
 
   web-baseline:
@@ -88,13 +88,45 @@ services:
   #   depends_on:
   #     postgres: { condition: service_healthy }
   #   restart: "no"
-  #
-  # api:
-  #   image: ${API_IMAGE:-portfolio-api:pr}
-  #   depends_on:
-  #     migrator: { condition: service_completed_successfully }
-  #   healthcheck:
-  #     test: [CMD, /nodejs/bin/node, -e, "fetch('http://127.0.0.1:4000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # API (EOB-214, ADR 0012): PR image, hardened like the production pod.
+  # Host port 3002 (3001 is the baseline web); the web does not depend on it yet.
+  api:
+    image: ${API_IMAGE:-portfolio-api:pr}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    user: "1001:1001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      HOST: 0.0.0.0
+      OTEL_SDK_DISABLED: "true"
+    ports:
+      - "127.0.0.1:${API_PORT:-3002}:3001"
+    cpus: 0.3
+    mem_limit: 256m
+    pids_limit: 128
+    restart: "no"
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
 
 volumes:
   web-next-cache:
