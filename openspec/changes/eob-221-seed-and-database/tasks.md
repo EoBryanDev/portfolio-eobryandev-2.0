@@ -12,7 +12,7 @@ Owner decisions D-221-1..4 and D-221-6 (2026-11-29) are applied (design.md). Exi
 
 ## 2. Seed runner and migrator
 
-- [ ] EOB-254 Seed runner: `ISeeder` registry, `SEED_PROFILE` (required), phase-1 validators (SR-API-9, schema.md section 10, D-221-6 exact `ASSETS_BASE_URL` and key regex), phase-2 single transaction with `pg_advisory_xact_lock` and upsert-if-distinct/delete-stale, `src/database/migrator/main.ts` (`migrateToLatest` -> seed -> exit code), unit test that `AppModule` does not import migrator/seed code, parity test seed vs `apps/web/src/components/*` (backend)
+- [x] EOB-254 Seed runner: `ISeeder` registry, `SEED_PROFILE` (required), phase-1 validators (SR-API-9, schema.md section 10, D-221-6 exact `ASSETS_BASE_URL` and key regex), phase-2 single transaction with `pg_advisory_xact_lock` and upsert-if-distinct/delete-stale, `src/database/migrator/main.ts` (`migrateToLatest` -> seed -> exit code), unit test that `AppModule` does not import migrator/seed code, parity test seed vs `apps/web/src/components/*` (backend)
 
 ## 3. Image, ephemeral and CI
 
