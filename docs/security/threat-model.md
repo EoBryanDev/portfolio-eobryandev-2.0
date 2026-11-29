@@ -4,7 +4,7 @@
 - Owner: Cybersecurity. Method: STRIDE per component and trust boundary.
 - Date: 2026-11-28. Status: draft for the architecture gate. This is not a production gate verdict (see section 11 for the gate criteria).
 - Inputs: docs/architecture/overview.md, docs/architecture/nfr.md, docs/api/openapi.yaml, docs/adr/0001-0010, docs/scope/dynamic-portfolio-api.md, current app repo (next.config.ts, Dockerfile, .github/workflows/docker-deploy.yml, pnpm-lock.yaml) and the infra repo `eobryandev-infra` (k8s/apps, terraform/modules/oci, terraform/modules/cloudflare, ansible/roles/firewall, tls, pgbackup, k3s_master, .github/workflows). Secret-bearing files (.env, terraform.tfvars) were not opened.
-- Update 2026-11-29 (EOB-325, ADR 0014): registry moved from GHCR to OCIR (private, immutable repositories); AS-7, AS-8, TB8, T-C3 revised; new asset AS-11 (`ocir-pull`), boundaries TB10/TB11, threats T-C7..T-C12, requirements SR-REG-1..9, credential scope check in section 4.3. GHCR mentions in sections 4.1/4.2 and in `docs/qa/eob-204-*`, `docs/qa/eob-210-*` are historical evidence of the images that ran then and stay as written.
+- Update 2026-11-29 (EOB-325, ADR 0014): registry moved from GHCR to OCIR (private repositories; tags mutable, see SEC-017); AS-7, AS-8, TB8, T-C3 revised; new asset AS-11 (`ocir-pull`), boundaries TB10/TB11, threats T-C7..T-C12, requirements SR-REG-1..9, credential scope check in section 4.3. GHCR mentions in sections 4.1/4.2 and in `docs/qa/eob-204-*`, `docs/qa/eob-210-*` are historical evidence of the images that ran then and stay as written.
 
 ## 0. Summary
 
@@ -38,7 +38,7 @@ Assumptions:
 | AS-5 | Shared Postgres cluster `pg-main` | A, C | Shared with palpitai (which holds user accounts); DoS or lateral access hurts another app |
 | AS-6 | Web and API pods (code execution context) | I | Foothold for lateral movement in ns `apps` and toward `databases`, `monitoring`, OCI IMDS |
 | AS-7 | CI secrets: `INFRA_PAT`; `OCIR_USERNAME`/`OCIR_PASSWORD` (OCI auth token of the reused synit push user `github-cicd-user`); `OCI_CLI_*` (API key of the same user, retention job only) | C, I | `INFRA_PAT` can write to the GitOps repo that Argo syncs cluster-wide. The OCIR token and API key can push and delete images in every repository of the tenancy, synit's included (section 4.3) |
-| AS-8 | Container images in OCIR: `<registry>/<ns>/portfolio-web`, `portfolio-api`, `portfolio-api-migrator` (private, `is_immutable = true`, root compartment) | I, A | Supply chain. Availability matters too: a deleted deployed digest breaks the next pod start |
+| AS-8 | Container images in OCIR: `<registry>/<ns>/portfolio-web`, `portfolio-api`, `portfolio-api-migrator` (private, tags mutable, root compartment) | I, A | Supply chain. Availability matters too: a deleted deployed digest breaks the next pod start |
 | AS-9 | OCI credentials with object write: owner's CLI keys, backup service user S3 keys (Secret `pg-backup-s3`), TF pipeline user | C | Any of them can modify the public bucket |
 | AS-10 | Owner's personal data in images (portrait EXIF/GPS) and career data | C (privacy) | Public by intent, but metadata leaks are unintended |
 | AS-11 | k8s Secret `ocir-pull` (`kubernetes.io/dockerconfigjson`, ns `apps`) and its source, infra-repo secrets `OCIR_PULL_USERNAME`/`OCIR_PULL_PASSWORD` | C, I | Per DEC-0014-A it holds the push-capable synit token. Readable by anyone who can read Secrets in `apps` or edit the infra repo workflows |
@@ -142,7 +142,7 @@ Method: read-only, no OCI login, no CLI call, no secret value printed or stored.
 VERIFIED (as declared in Terraform and present in state, all `ACTIVE`):
 - Same tenancy as eobryandev-infra; synit's `compartment_id` is the tenancy root (same hash as `tenancy_ocid`).
 - Synit has **two** OCIR users: `github-cicd-user` in `ci-cd-group` with `Allow group ci-cd-group to manage repos in compartment id <tenancy>`, and `k8s-pull-user` in `k8s-pull-group` with `Allow group k8s-pull-group to read repos in compartment id <tenancy>`. Each has one Terraform-managed auth token.
-- Consequence: the push user can create, push, overwrite (if not immutable) and delete images in **every** repository of the tenancy, synit's and portfolio's included. `manage repos` grants no Object Storage, IAM or compute rights, so `pg-backups` is not reachable through this policy. Retention by API key works with `manage repos` (image delete is covered).
+- Consequence: the push user can create, push, overwrite and delete (tags are mutable) images in **every** repository of the tenancy, synit's and portfolio's included. `manage repos` grants no Object Storage, IAM or compute rights, so `pg-backups` is not reachable through this policy. Retention by API key works with `manage repos` (image delete is covered).
 - Region in both `terraform.tfvars` is `us-phoenix-1` (key `phx`), not `us-ashburn-1` as ADR 0014 assumes. `OCIR_REGISTRY` should be `phx.ocir.io` and `OCI_CLI_REGION` `us-phoenix-1` (SEC-016).
 - The tokens are Terraform outputs, so their values are in synit's local state file. Rotation goes through synit Terraform and changes the value for every consumer.
 
@@ -155,6 +155,7 @@ NOT VERIFIED: memberships or policies created outside Terraform (for example the
 |---|---|---|---|---|---|
 | SEC-015 | Medium (owner-accepted 2026-11-29, DEC-0014-A) | ADR 0014 decision 5/6 puts the push-capable `github-cicd-user` token into the cluster as `ocir-pull`, although synit already has a read-only `k8s-pull-user` in the same tenancy. | ADR 0014 decision 5/6, EOB-326 | SR-REG-3: feed `OCIR_PULL_*` from `k8s-pull-user` (no new user, same reuse decision). Needs an owner confirmation because it changes the DEC-0014-A wording | EOB-326 |
 | SEC-016 | Low (correctness, not exploitable) | Region mismatch: ADR 0014 and its owner steps say `iad`/`us-ashburn-1`; both tfvars say `us-phoenix-1`. A wrong registry host fails the login and the pull, a wrong CLI region makes retention find nothing | ADR 0014 Context, Owner prerequisites 1 and 4 | Architect corrects the ADR; owner confirms in the console | EOB-324, EOB-327 |
+| SEC-017 | Low (owner-accepted 2026-11-29) | OCIR tags are mutable: the OCI API rejects `is_immutable` (`400 ... not currently supported`), so a push credential can overwrite a SHA tag | `registry.tf` (oci-infra PR #4), ADR 0014 decision 4 | Deploy by digest only (SR-GO-3), retention never deletes deployed/previous digests, seed identical-digest assertion, Trivy by digest; revisit when OCIR supports immutability. Note: Cybersec to review at EOB-320. | T-C3, SR-REG-1 |
 
 ## 5. STRIDE analysis
 
@@ -222,7 +223,7 @@ Likelihood (L) and impact (I): H/M/L. Mitigation IDs refer to section 6.
 |---|---|---|---|---|---|
 | T-C1 | T/E | Malicious dependency (typosquat, compromised maintainer, install scripts) runs in CI or ships in the image | M/H | SR-CI-1 frozen lockfile, pnpm built-dependency allowlist, `minimumReleaseAge`; SR-CI-2/3/4 scans; prune per app | Medium (inherent to npm) |
 | T-C2 | E | App workflow compromise -> `INFRA_PAT` -> arbitrary manifests in cluster | L/H | SEC-007 mitigations; SR-CI-7 | Medium (shared GitOps repo with cluster-wide Argo remains) |
-| T-C3 | T | Image tag replaced in the registry (OCIR) after review | L/M | SR-GO-3 deploy by digest; SR-REG-1 OCIR repositories `is_immutable = true`; no `:latest` | Low |
+| T-C3 | T | Image tag replaced in the registry (OCIR) after review | L/M | SR-GO-3 deploy by digest only (the control); SR-REG-1 tags are mutable (OCI API does not support immutability); retention keeps the deployed and previous digests; seed asserts an identical digest; Trivy scans by digest; no `:latest` | Low |
 | T-C4 | I | Secrets leaked into logs, images or git | L/H | SR-CI-5 secret scanning + push protection; no secrets as build args; `.dockerignore` | Low |
 | T-C5 | E | `pull_request_target` or untrusted PR code with secrets | L/H | SR-CI-7: PR CI uses `pull_request` only, no secrets, `permissions: contents: read` | Low |
 | T-C6 | R | Unreviewed changes reach production | L/M | PR merges are a human gate; prod promotion from `main` only; Cybersec gate | Low |
@@ -333,7 +334,7 @@ Policies select portfolio pods only (no namespace-wide default-deny, which would
 
 - **SR-GO-1** Dedicated Argo `Application` for portfolio (ADR 0004 detail 1) under a dedicated `AppProject` `portfolio`: `sourceRepos` = the infra repo, `destinations` = ns `apps` only, `clusterResourceWhitelist: []`, `namespaceResourceWhitelist` limited to Deployment, Service, Job, NetworkPolicy, ConfigMap, IngressRoute, Middleware (Traefik). Remove `apps/portfolio` from the root-app kustomization accordingly.
 - **SR-GO-2** Migrator Job as PreSync hook with `activeDeadlineSeconds: 300`, `backoffLimit: 2`, `ttlSecondsAfterFinished`, `hook-delete-policy: BeforeHookCreation`.
-- **SR-GO-3** Images referenced by digest (kustomize `images[].digest`) or by immutable SHA tag with `:latest` no longer pushed; `imagePullPolicy: IfNotPresent` with digests.
+- **SR-GO-3** Images referenced by digest only (kustomize `images[].digest`; OCIR tags are mutable, SEC-017), `:latest` no longer pushed; `imagePullPolicy: IfNotPresent` with digests.
 
 ### 6.9 Container and pod hardening (F1 Dockerfiles, F9 manifests)
 
@@ -386,7 +387,7 @@ Tool names above are suggestions; any tool not already in the stack is a new CI 
 
 | ID | Requirement | Owner | Verification |
 |---|---|---|---|
-| SR-REG-1 | Three OCIR repositories in `registry.tf`, `is_public = false`, `is_immutable = true`; no users, groups or policies in that file; no auto-create on push | DevOps (infra gate: owner applies) | `terraform plan` reviewed by Cybersec |
+| SR-REG-1 | Three OCIR repositories in `registry.tf`, `is_public = false`; tags are mutable (`is_immutable` rejected by the OCI API, owner-accepted), so deploy by digest only is the control; no users, groups or policies in that file; no auto-create on push | DevOps (infra gate: owner applies) | `terraform plan` reviewed by Cybersec |
 | SR-REG-2 | `OCIR_*` referenced only by the push jobs of `web-image.yml`/`api-image.yml` (called from the `main` deploy workflows, explicit `secrets:`, no `secrets: inherit`); `OCI_CLI_*` only by `ocir-retention.yml`; `ci.yml` fails on any other reference; `docker/login-action` pinned by SHA, password via stdin | DevOps | `ci.yml` check output, PR review |
 | SR-REG-3 | `ocir-pull` is fed from the read-only synit `k8s-pull-user` (`read repos`), not from the push user (SEC-015). Until the owner confirms, the push token in the cluster is the accepted state of DEC-0014-A | Owner decision, then DevOps (EOB-326) | Owner confirmation; `docker push` with the pull credential must be denied (owner test) |
 | SR-REG-4 | `ocir-pull` exists only in ns `apps`, is created by role `ocirpull` with `no_log: true` and never in git; referenced only via `imagePullSecrets` of the portfolio ServiceAccounts; no Role/RoleBinding grants `get`/`list` on Secrets in `apps` to app ServiceAccounts; `automountServiceAccountToken: false` | DevOps | Manifest review; `kubectl auth can-i get secrets -n apps --as system:serviceaccount:apps:portfolio-web` = no |

@@ -102,7 +102,7 @@ No LB listener, DNS record, block volume, Object Storage requests or paid servic
 |---|---|
 | NetworkPolicy is first enforced in production (no staging) | SR-NET-4 in the production smoke test; revert path; policy selects only `app: portfolio-api` |
 | K3s netpol controller blocks kubelet probes, pod never ready | first rollout watched; documented `ipBlock` fallback; `maxUnavailable: 0` means nothing else is affected |
-| OCIR repo `portfolio-api` missing, `ocir-pull` missing or not on the ServiceAccount, or tag immutability rejects a re-push | repos (Terraform) and `ocir-pull` (Ansible) exist before the first push and the infra merge (EOB-319); `kustomize build` check that both ServiceAccounts carry `imagePullSecrets`; a re-run that would push an existing tag skips the push and reuses the digest |
+| OCIR repo `portfolio-api` missing, `ocir-pull` missing or not on the ServiceAccount, or a re-push overwrites a mutable SHA tag | repos (Terraform) and `ocir-pull` (Ansible) exist before the first push and the infra merge (EOB-319); `kustomize build` check that both ServiceAccounts carry `imagePullSecrets`; deploys use digests only, so an overwritten tag never changes what runs (tags are mutable, ADR 0014) |
 | Web registry switch breaks the running site | same digest seeded and asserted first; `maxUnavailable: 0`; merge freeze between the infra and pipeline switches; revert of the infra commit with the GHCR package kept 30 days |
 | OCIR storage grows per commit | retention per DEC-0014-3 before the API pipeline runs regularly |
 | `/readyz` without database check (D-214-1) hides DB faults | no content route exists until EOB-217 adds the check |

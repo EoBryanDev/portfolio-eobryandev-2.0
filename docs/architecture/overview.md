@@ -108,7 +108,7 @@ Naming follows docs/rules/coding.md: kebab-case files with role suffixes, `I`-pr
 | ServiceAccounts | one per workload, `automountServiceAccountToken: false`, no RBAC |
 | IngressRoute | web only; no API route |
 
-All three workloads use the SR-K8S-1 `securityContext`. Images are referenced by digest or immutable SHA tag; `:latest` is no longer pushed.
+All three workloads use the SR-K8S-1 `securityContext`. Images are referenced by digest only (OCIR tags are mutable, ADR 0014); `:latest` is no longer pushed.
 
 ### Environment variables
 

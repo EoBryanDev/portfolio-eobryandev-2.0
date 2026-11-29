@@ -5,7 +5,7 @@ name: API deploy (portfolio-api -> GitOps)
 # portfolio-api only (the migrator image is EOB-221/265).
 # SAFE UNTIL EOB-228 LANDS: the bump job fails before changing anything when the API kustomization
 # (or its portfolio-api images[] entry) does not exist in oci-infra yet. Note that the image is
-# still built and pushed to OCIR first, which is harmless (immutable :<sha> tag, no deploy).
+# still built and pushed to OCIR first, which is harmless (:<sha> tag only; OCIR tags are mutable but nothing deploys from a tag, ADR 0014).
 
 on:
   push:

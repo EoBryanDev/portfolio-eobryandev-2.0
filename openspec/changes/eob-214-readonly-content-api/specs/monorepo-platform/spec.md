@@ -15,7 +15,7 @@ The API runtime image SHALL be built from `apps/api/Dockerfile` target `runtime`
 - **AND** the SBOM and the scan report are uploaded as workflow artifacts
 
 ### Requirement: A change only in apps/api runs only the API pipeline
-CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract or shared workspace files change, and MUST NOT build or deploy the web image for a change limited to `apps/api`. The API deploy MUST push an immutable SHA tag (never `:latest`) to the OCIR repository `portfolio-api` (ADR 0014) and bump only the `portfolio-api` image digest in the GitOps repository.
+CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract or shared workspace files change, and MUST NOT build or deploy the web image for a change limited to `apps/api`. The API deploy MUST push a short-SHA tag (never `:latest`) and deploy only by digest to the OCIR repository `portfolio-api` (ADR 0014) and bump only the `portfolio-api` image digest in the GitOps repository.
 
 #### Scenario: API-only pull request
 - **GIVEN** a pull request that changes only files under `apps/api/`
@@ -30,7 +30,7 @@ CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract
 - **AND** the bump commit changes only the `portfolio-api` entry of `k8s/apps/apps/portfolio-api/kustomization.yaml`
 
 ### Requirement: Images live in private OCIR and are deployed by digest
-The web, API and migrator images SHALL be pushed only to private OCIR repositories `<OCIR_REGISTRY>/<OCIR_NAMESPACE>/<name>` with immutable short-SHA tags (never `:latest`) after the image scan passes, and the GitOps manifests MUST reference them by digest only, pulled with the `ocir-pull` secret.
+The web, API and migrator images SHALL be pushed only to private OCIR repositories `<OCIR_REGISTRY>/<OCIR_NAMESPACE>/<name>` with short-SHA tags (never `:latest`; OCIR tags are mutable) after the image scan passes, and the GitOps manifests MUST reference them by digest only, pulled with the `ocir-pull` secret.
 
 #### Scenario: Registry switch keeps the deployed digest
 - **GIVEN** the web image currently deployed from GHCR by digest
