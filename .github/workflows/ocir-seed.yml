@@ -3,7 +3,7 @@ name: OCIR seed (copy deployed web image GHCR -> OCIR)
 # One-off, manual. Copies the currently deployed portfolio-web image from the public GHCR package
 # to the PRIVATE OCIR repo with the SAME digest (ADR 0014, decisions 4-5: tags are mutable labels,
 # deploys reference the digest). The copy is a registry-to-registry manifest copy
-# (`docker buildx imagetools create`), so the digest cannot change; it is asserted anyway.
+# (`docker buildx imagetools create`), with --prefer-index=false (a single manifest is copied as is; the default wraps it in a new OCI index, which changes the digest). The digest is asserted anyway.
 # Then Trivy scans the OCIR image BY DIGEST. Nothing is deployed and oci-infra is not touched
 # (the infra switch is EOB-328).
 #
@@ -101,7 +101,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="seed-$(printf '%s' "${DIGEST#sha256:}" | cut -c1-12)"
-          docker buildx imagetools create --tag "$TARGET:$tag" "$SOURCE_IMAGE@$DIGEST"
+          docker buildx imagetools create --prefer-index=false --tag "$TARGET:$tag" "$SOURCE_IMAGE@$DIGEST"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Assert the OCIR digest equals the source digest
