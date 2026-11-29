@@ -1,0 +1,48 @@
+## ADDED Requirements
+
+### Requirement: The API image is hardened and scanned
+The API runtime image SHALL be built from `apps/api/Dockerfile` target `runtime` for `linux/arm64`, on a distroless Node 24 base pinned by digest, running as uid 1001, without a shell, package managers or dev dependencies, at most 250 MB, and the build MUST fail on any fixable HIGH or CRITICAL finding of the image scan.
+
+#### Scenario: Image contents
+- **GIVEN** the API image built by CI
+- **WHEN** its filesystem and config are inspected
+- **THEN** no `npm`, `npx`, `corepack`, `yarn` or `/bin/sh` exists, the user is uid 1001, the Node major version is 24 and the size is at most 250 MB
+
+#### Scenario: Image scan gates the build
+- **GIVEN** the API image built by CI
+- **WHEN** Trivy scans it with severity HIGH,CRITICAL and unfixed findings ignored
+- **THEN** the job fails if any finding remains
+- **AND** the SBOM and the scan report are uploaded as workflow artifacts
+
+### Requirement: A change only in apps/api runs only the API pipeline
+CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract or shared workspace files change, and MUST NOT build or deploy the web image for a change limited to `apps/api`. The API deploy MUST push an immutable SHA tag (never `:latest`) and bump only the `portfolio-api` image digest in the GitOps repository.
+
+#### Scenario: API-only pull request
+- **GIVEN** a pull request that changes only files under `apps/api/`
+- **WHEN** CI runs
+- **THEN** API lint, typecheck, tests, build and the API image scan run
+- **AND** the web image build does not run
+
+#### Scenario: API deploy bumps only the API digest
+- **GIVEN** a push to `main` that changes `apps/api/`
+- **WHEN** `api-deploy.yml` runs
+- **THEN** the image is pushed as `ghcr.io/eobryandev/portfolio-api:<short-sha>` without `:latest`
+- **AND** the bump commit changes only the `portfolio-api` entry of `k8s/apps/apps/portfolio/kustomization.yaml`
+
+## MODIFIED Requirements
+
+### Requirement: Every story pull request is validated in an ephemeral environment
+An `ephemeral.yml` workflow SHALL run on story pull requests on a free `ubuntu-24.04-arm` runner without secrets, start the pull request's web image, the current production web image and the pull request's API image (with production-like hardening: uid 1001, read-only root filesystem, all capabilities dropped) with docker compose, run the Playwright suites against them, including the `api` suite that checks the API against `docs/api/openapi.yaml`, and upload reports, traces and screenshots as artifacts.
+
+#### Scenario: Ephemeral run produces evidence
+- **GIVEN** a story pull request into a feature branch
+- **WHEN** `ephemeral.yml` runs
+- **THEN** both web containers and the API container report ready on `/readyz` before the tests start
+- **AND** the Playwright HTML report, traces and screenshots are uploaded as artifacts
+- **AND** a failing test fails the workflow
+
+#### Scenario: Read-only API checked on the built image
+- **GIVEN** the API container started from the pull request's image
+- **WHEN** the Playwright `api` suite runs
+- **THEN** every non-read method on every listed path returns `405` with `Allow: GET, HEAD, OPTIONS`
+- **AND** every response validates against `docs/api/openapi.yaml`
