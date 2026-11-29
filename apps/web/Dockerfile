@@ -2,12 +2,13 @@
 # Web image (Next.js standalone) - EOB-242, design D3 / D-210-3 / SEC-014.
 # Build context is the REPO ROOT (nodes are arm64; CI builds natively on ubuntu-24.04-arm):
 #   docker buildx build --platform linux/arm64 -f apps/web/Dockerfile .
+# Runner is debian13 (amended 2026-11-28): debian12 distroless had 7 fixable libssl3 CVEs (1 critical).
 # Bases are pinned by multi-arch index digest. Refresh both digests together:
 #   docker buildx imagetools inspect node:24-bookworm-slim
-#   docker buildx imagetools inspect gcr.io/distroless/nodejs24-debian12
+#   docker buildx imagetools inspect gcr.io/distroless/nodejs24-debian13
 
 ARG NODE_IMAGE=node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
-ARG RUNNER_IMAGE=gcr.io/distroless/nodejs24-debian12@sha256:61f4f4341db81820c24ce771b83d202eb6452076f58628cd536cc7d94a10978b
+ARG RUNNER_IMAGE=gcr.io/distroless/nodejs24-debian13@sha256:235cae47d37e0ba4ab70a723ed0bfd4f619c04d16d4226371d5d0c71a52f9211
 
 # ---- pruner: minimal monorepo subset for `web` ----
 FROM ${NODE_IMAGE} AS pruner
