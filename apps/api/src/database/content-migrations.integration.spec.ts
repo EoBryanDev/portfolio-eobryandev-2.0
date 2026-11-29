@@ -12,6 +12,8 @@ import { MIGRATIONS, StaticMigrationProvider } from './migrations';
 import { runMigrations } from './migrator/run-migrations';
 import { PRODUCTION_CAREER_ENTRIES } from './seed/data/production/career-entries';
 import { PRODUCTION_PROFILES } from './seed/data/production/profiles';
+import { PRODUCTION_TECH_CATEGORIES } from './seed/data/production/tech-categories';
+import { PRODUCTION_TECH_SKILLS } from './seed/data/production/tech-skills';
 
 /** Schema introspection of one table (NFR-M5): columns, constraints (deferrability), indexes. */
 async function introspect(
@@ -322,6 +324,162 @@ describe.skipIf(!ADMIN_URL)(
             .values(row(over) as never)
             .execute(),
         ).rejects.toThrow(name);
+      });
+    });
+
+    describe('0004-tech-stack (EOB-269)', () => {
+      const insertSeed = async (): Promise<void> => {
+        await owner
+          .insertInto('tech-categories')
+          .values(PRODUCTION_TECH_CATEGORIES.map((r) => ({ ...r })))
+          .execute();
+        await owner
+          .insertInto('tech-skills')
+          .values(PRODUCTION_TECH_SKILLS.map((r) => ({ ...r })))
+          .execute();
+      };
+
+      it('up/down/up restores the same constraints, FK and deferrability (seeded DB)', async () => {
+        await stepDownUp(
+          '0004-tech-stack',
+          ['tech-categories', 'tech-skills'],
+          insertSeed,
+        );
+      });
+
+      it('accepts 3 categories / 19 skills; ro can only read; deleting a category cascades to its skills', async () => {
+        await insertSeed();
+        const { rows } = await sql<{ c: string; s: string }>`
+        SELECT (SELECT count(*) FROM "tech-categories")::text AS c, (SELECT count(*) FROM "tech-skills")::text AS s`.execute(
+          owner,
+        );
+        expect(rows[0]).toEqual({ c: '3', s: '19' });
+        await roCanSelect('tech-categories');
+        await roCanSelect('tech-skills');
+        await sql`DELETE FROM "tech-categories" WHERE slug = 'softskills'`.execute(
+          owner,
+        );
+        const left = await sql<{
+          s: string;
+        }>`SELECT count(*)::text AS s FROM "tech-skills"`.execute(owner);
+        expect(left.rows[0]?.s).toBe('14');
+      });
+
+      it('rejects a skill of an unknown category and a duplicate (category, name)', async () => {
+        await insertSeed();
+        await expect(
+          owner
+            .insertInto('tech-skills')
+            .values({
+              category_slug: 'nope',
+              name: 'x',
+              level: 'BASIC',
+              sort_order: 1,
+            })
+            .execute(),
+        ).rejects.toThrow(/foreign key/);
+        await expect(
+          owner
+            .insertInto('tech-skills')
+            .values({ ...PRODUCTION_TECH_SKILLS[0], sort_order: 99 } as never)
+            .execute(),
+        ).rejects.toThrow(/tech-skills_pk/);
+      });
+
+      it.each([
+        [
+          'tech-categories_icon_key_valid',
+          'tech-categories',
+          {
+            slug: 'a1',
+            title: 't',
+            description: 'd',
+            icon_key: 'STAR',
+            sort_order: 9,
+          },
+        ],
+        [
+          'tech-categories_slug_format',
+          'tech-categories',
+          {
+            slug: 'A_1',
+            title: 't',
+            description: 'd',
+            icon_key: 'USERS',
+            sort_order: 9,
+          },
+        ],
+        [
+          'tech-categories_sort_order_min',
+          'tech-categories',
+          {
+            slug: 'a2',
+            title: 't',
+            description: 'd',
+            icon_key: 'USERS',
+            sort_order: 0,
+          },
+        ],
+        [
+          'tech-skills_level_valid',
+          'tech-skills',
+          {
+            category_slug: 'fullstack',
+            name: 'zz',
+            level: 'EXPERT',
+            sort_order: 99,
+          },
+        ],
+        [
+          'tech-skills_sort_order_min',
+          'tech-skills',
+          {
+            category_slug: 'fullstack',
+            name: 'zz',
+            level: 'BASIC',
+            sort_order: 0,
+          },
+        ],
+        [
+          'tech-skills_name_len',
+          'tech-skills',
+          {
+            category_slug: 'fullstack',
+            name: '',
+            level: 'BASIC',
+            sort_order: 99,
+          },
+        ],
+      ])('CHECK %s rejects bad data', async (name, table, values) => {
+        await insertSeed();
+        await expect(
+          owner
+            .insertInto(table as 'tech-skills')
+            .values(values as never)
+            .execute(),
+        ).rejects.toThrow(name);
+      });
+
+      it('sort_order uniqueness is deferred per category (skills) and global (categories)', async () => {
+        await insertSeed();
+        await owner.transaction().execute(async (trx) => {
+          await sql`UPDATE "tech-skills" SET sort_order = 100 WHERE category_slug = 'devops' AND sort_order = 1`.execute(
+            trx,
+          );
+          await sql`UPDATE "tech-skills" SET sort_order = 1 WHERE category_slug = 'devops' AND sort_order = 2`.execute(
+            trx,
+          );
+          await sql`UPDATE "tech-skills" SET sort_order = 2 WHERE category_slug = 'devops' AND sort_order = 100`.execute(
+            trx,
+          );
+        });
+        await expect(
+          owner.transaction().execute(async (trx) => {
+            await sql`UPDATE "tech-categories" SET sort_order = 1 WHERE slug = 'devops'`.execute(
+              trx,
+            );
+          }),
+        ).rejects.toThrow(/tech-categories_sort_order_unique/);
       });
     });
   },

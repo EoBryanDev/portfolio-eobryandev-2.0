@@ -3,4 +3,4 @@
  * `kysely_migration` (D-221-1). Any story that adds a migration bumps it; the unit
  * test fails otherwise.
  */
-export const EXPECTED_MIGRATION = '0003-profiles';
+export const EXPECTED_MIGRATION = '0004-tech-stack';
