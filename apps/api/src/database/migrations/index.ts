@@ -1,11 +1,13 @@
 import type { Migration, MigrationProvider } from 'kysely/migration';
 import { migration0001 } from './0001-init';
 import { migration0002 } from './0002-career-entries';
+import { migration0003 } from './0003-profiles';
 
 /** Static list: no directory scan, no path config at runtime (D-221-3). Add new migrations here in order. */
 export const MIGRATIONS: Readonly<Record<string, Migration>> = {
   '0001-init': migration0001,
   '0002-career-entries': migration0002,
+  '0003-profiles': migration0003,
 };
 
 export class StaticMigrationProvider implements MigrationProvider {

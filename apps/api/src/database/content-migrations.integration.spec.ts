@@ -11,6 +11,7 @@ import type { IDatabase } from './database.types';
 import { MIGRATIONS, StaticMigrationProvider } from './migrations';
 import { runMigrations } from './migrator/run-migrations';
 import { PRODUCTION_CAREER_ENTRIES } from './seed/data/production/career-entries';
+import { PRODUCTION_PROFILES } from './seed/data/production/profiles';
 
 /** Schema introspection of one table (NFR-M5): columns, constraints (deferrability), indexes. */
 async function introspect(
@@ -248,6 +249,79 @@ describe.skipIf(!ADMIN_URL)(
           owner,
         );
         expect(rows[0]?.n).toBe('1');
+      });
+    });
+
+    describe('0003-profiles (EOB-268)', () => {
+      const insertSeed = async (): Promise<void> => {
+        await owner
+          .insertInto('profiles')
+          .values(PRODUCTION_PROFILES.map((r) => ({ ...r })))
+          .execute();
+      };
+      const row = (over: Record<string, unknown>) => ({
+        ...PRODUCTION_PROFILES[0],
+        ...over,
+      });
+
+      it('up/down/up restores the same constraints (seeded DB)', async () => {
+        await stepDownUp('0003-profiles', ['profiles'], insertSeed);
+      });
+
+      it('accepts the production profile (portrait URL, 1600x1600) and the ro role can only read it', async () => {
+        await insertSeed();
+        const { rows } = await sql<{
+          slug: string;
+          image_url: string;
+          image_width: number;
+        }>`SELECT slug, image_url, image_width FROM profiles`.execute(owner);
+        expect(rows).toEqual([
+          {
+            slug: 'main',
+            image_url: PRODUCTION_PROFILES[0]?.image_url,
+            image_width: 1600,
+          },
+        ]);
+        await roCanSelect('profiles');
+      });
+
+      it('accepts a profile without image (all four NULL)', async () => {
+        await owner
+          .insertInto('profiles')
+          .values(
+            row({
+              slug: 'noimg',
+              image_url: null,
+              image_alt: null,
+              image_width: null,
+              image_height: null,
+            }) as never,
+          )
+          .execute();
+      });
+
+      it.each([
+        ['profiles_slug_format', { slug: 'Main_1' }],
+        ['profiles_location_len', { slug: 'x1', location: '' }],
+        ['profiles_role_len', { slug: 'x2', role: '' }],
+        ['profiles_image_all_or_none', { slug: 'x3', image_alt: null }],
+        ['profiles_image_all_or_none', { slug: 'x4', image_width: 0 }],
+        [
+          'profiles_image_url_https',
+          { slug: 'x5', image_url: 'http://a.test/x.webp' },
+        ],
+        [
+          'profiles_image_url_https',
+          { slug: 'x6', image_url: 'https://a.test/a b.webp' },
+        ],
+        ['profiles_image_alt_len', { slug: 'x7', image_alt: '' }],
+      ])('CHECK %s rejects bad data', async (name, over) => {
+        await expect(
+          owner
+            .insertInto('profiles')
+            .values(row(over) as never)
+            .execute(),
+        ).rejects.toThrow(name);
       });
     });
   },

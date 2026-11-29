@@ -4,7 +4,7 @@ Owner decisions D-221-1..4 and D-221-6 (2026-11-29) are applied (design.md). Exi
 
 - [x] EOB-217 `DatabaseModule` (`KYSELY_RO` pool 5 / `KYSELY_OWNER` pool 2, acquire timeout 1 s), `DATABASE_URL` in `env.ts`, SR-SEC-4 redactor + unit test, `database.types.ts`, `ITransactionRunner.readSnapshot`, static migration provider, migration `0001-init` (D-221-5 grants, default privileges, `REVOKE ... FROM PUBLIC`), `EXPECTED_MIGRATION` + unit test, `/readyz` database check (500 ms, 503 on error), `@opentelemetry/instrumentation-pg`; `uselibpqcompat` verified on the pinned `pg` (backend)
 - [x] EOB-270 Migration `0002-career-entries` (schema.md section 3 DDL, partial unique index, `down`) and production seed rows transcribed from `CareerTimeline.tsx` (dba)
-- [ ] EOB-268 Migration `0003-profiles` and the production profile row (portrait URL from EOB-215) (dba)
+- [x] EOB-268 Migration `0003-profiles` and the production profile row (portrait URL from EOB-215) (dba)
 - [ ] EOB-269 Migration `0004-tech-stack` (categories + skills, FK cascade) and the 3 categories / 19 skills from `TechStack.tsx` (dba)
 - [ ] EOB-271 Migration `0005-projects` and the 5 projects from `ProjectShowcase.tsx` (`''` -> NULL) (dba)
 - [ ] EOB-272 Migration `0006-story-passages` (empty in production, `dev-` placeholders in development/ci) (dba)
