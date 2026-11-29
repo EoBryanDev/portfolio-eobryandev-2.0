@@ -1,6 +1,6 @@
 name: Ephemeral environment
 
-# Spins the PR image next to the current production image (docker compose) and runs
+# Spins the PR image next to a baseline rebuilt from the production commit (docker compose) and runs
 # the E2E suite against it. pull_request only, no secrets, read-only token.
 
 on:
@@ -35,10 +35,12 @@ jobs:
     env:
       COMPOSE_FILE: tests/e2e/compose.ephemeral.yaml
       WEB_IMAGE: portfolio-web:pr
+      BASELINE_IMAGE: portfolio-web:baseline
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Buildx
@@ -57,34 +59,34 @@ jobs:
           tags: ${{ env.WEB_IMAGE }}
           cache-from: type=gha
 
-      # oci-infra is public: read production's newTag without secrets and pin its
-      # digest. Falls back to the default digest in the compose file on failure.
-      - name: Resolve production baseline image
+      # ADR 0014 pt 8 / DEC-0014-B: no registry pull and no secret. The baseline is
+      # rebuilt from the commit deployed in production (same Dockerfile, same inputs;
+      # not byte-identical to the deployed image).
+      - name: Resolve production web commit
+        id: baseline
         run: |
-          kust=$(curl --fail --silent --show-error --location \
-            https://raw.githubusercontent.com/eobryandev/oci-infra/main/k8s/apps/apps/portfolio/kustomization.yaml) || kust=""
-          # Scope to the portfolio-web images entry; read digest (post-cutover) or newTag (legacy).
-          entry=$(printf '%s\n' "$kust" | awk '
-            /^[[:space:]]*-[[:space:]]*name:/ { inweb = ($0 ~ /portfolio-web[[:space:]"]*$/) }
-            inweb { print }')
-          digest=$(printf '%s\n' "$entry" \
-            | sed -n 's/^[[:space:]]*digest:[[:space:]]*"\{0,1\}\(sha256:[0-9a-f]\{64\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -n1)
-          source="digest"
-          if [ -z "$digest" ]; then
-            source="newTag"
-            tag=$(printf '%s\n' "$entry" \
-              | sed -n 's/^[[:space:]]*newTag:[[:space:]]*"\{0,1\}\([0-9a-f]\{7,40\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -n1)
-            if [ -n "$tag" ]; then
-              digest=$(docker buildx imagetools inspect "ghcr.io/eobryandev/portfolio-web:${tag}" 2>/dev/null \
-                | sed -n 's/^Digest:[[:space:]]*\(sha256:[0-9a-f]\{64\}\)$/\1/p' | head -n1) || digest=""
-            fi
-          fi
-          if [ -n "$digest" ]; then
-            echo "BASELINE_IMAGE=ghcr.io/eobryandev/portfolio-web@${digest}" >> "$GITHUB_ENV"
-            echo "Baseline: production ${source} -> ${digest}"
-          else
-            echo "::warning::Could not resolve production baseline; using pinned default from compose.ephemeral.yaml"
-          fi
+          git fetch --no-tags origin main
+          out=$(.github/scripts/resolve-baseline-commit.sh)
+          echo "sha=${out%% *}" >> "$GITHUB_OUTPUT"
+          echo "Baseline commit: ${out}"
+
+      - name: Checkout production commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.baseline.outputs.sha }}
+          path: baseline-src
+          persist-credentials: false
+
+      - name: Build baseline image (linux/arm64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: baseline-src
+          file: baseline-src/apps/web/Dockerfile
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: portfolio-web:baseline
+          cache-from: type=gha
 
       - name: Validate compose file
         run: docker compose config --quiet
