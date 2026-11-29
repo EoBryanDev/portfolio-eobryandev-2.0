@@ -22,6 +22,8 @@ const KEEP_ALIVE_TIMEOUT_MS = 5_000;
 export function configureApp(app: INestApplication): void {
   const instance = app.getHttpAdapter().getInstance();
   instance.disable('x-powered-by');
+  // D-230-3: no implicit weak ETag nor Express-side 304; content responses set a strong ETag.
+  instance.set('etag', false);
 
   app.use(requestIdMiddleware);
   app.use(accessLogMiddleware);
