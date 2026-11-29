@@ -42,6 +42,5 @@ COPY --from=builder --chown=1001:1001 /out/package.json ./package.json
 USER 1001:1001
 EXPOSE 3001
 # distroless entrypoint is /nodejs/bin/node. Health is checked by K8s probes (/healthz, /readyz).
-# Heap flag mirrors the `start` script. The OTel preload (--import ./dist/observability/otel.js)
-# is added to CMD by the OTel task once dist/observability/otel.js exists.
-CMD ["--max-old-space-size=160", "dist/main.js"]
+# Heap flag mirrors the `start` script; the OTel SDK is started by the --import preload.
+CMD ["--max-old-space-size=160", "--import", "./dist/observability/otel.js", "dist/main.js"]
