@@ -34,6 +34,7 @@ env:
   # aquasec/trivy 0.76.2, pinned by digest (design D4: digest-pinned container instead of an action).
   TRIVY_IMAGE: docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
   DOCKERFILE: apps/web/Dockerfile
+  TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
   build-scan:
@@ -94,7 +95,7 @@ jobs:
             --input /work/image.tar --format cyclonedx \
             --output /work/reports/sbom.cdx.json --exit-code 0
 
-      - name: Check image filesystem (no npm/corepack/yarn, sharp arm64 present)
+      - name: Check image runtime (no pkg managers or shell, sharp arm64, uid 1001, Node 24, size)
         run: |
           cid="$(docker load -i "$RUNNER_TEMP/image.tar" | sed -n 's/^Loaded image: //p' | head -n1)"
           test -n "$cid"
@@ -109,7 +110,28 @@ jobs:
             echo "::error::@img/sharp-linux-arm64 missing from the image"
             exit 1
           fi
-          echo "filesystem checks passed"
+          if grep -En '(^|/)(s?bin)/(sh|bash|dash|ash|zsh|ksh|csh|tcsh|fish|busybox)$' "$RUNNER_TEMP/reports/image-files.txt"; then
+            echo "::error::a shell (sh/bash/dash/busybox...) is present in the runner image"
+            exit 1
+          fi
+          user="$(docker image inspect --format '{{.Config.User}}' "$cid")"
+          if [ "$user" != "1001:1001" ] && [ "$user" != "1001" ]; then
+            echo "::error::image Config.User is '$user', expected uid 1001"
+            exit 1
+          fi
+          # distroless entrypoint is node itself, so no shell is needed to ask its version
+          nodev="$(docker run --rm --entrypoint /nodejs/bin/node "$cid" --version)"
+          case "$nodev" in
+            v24.*) ;;
+            *) echo "::error::Node version in the image is '$nodev', expected major 24"; exit 1 ;;
+          esac
+          size="$(docker image inspect --format '{{.Size}}' "$cid")"
+          max=$((300 * 1000 * 1000))
+          if [ "$size" -gt "$max" ]; then
+            echo "::error::image size $size bytes exceeds 300 MB ($max bytes)"
+            exit 1
+          fi
+          echo "runtime checks passed: user=$user node=$nodev size=$size bytes"
 
       - name: Upload reports
         if: always()
