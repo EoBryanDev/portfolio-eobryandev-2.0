@@ -40,7 +40,7 @@ jobs:
           files="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
           web=false; api=false
           if echo "$files" | grep -Eq '^(apps/web/|packages/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$|package\.json$|\.github/workflows/(web-image|ci)\.yml$)'; then web=true; fi
-          if echo "$files" | grep -Eq '^apps/api/'; then api=true; fi
+          if echo "$files" | grep -Eq '^(apps/api/|docs/api/openapi\.yaml$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|turbo\.json$|package\.json$|\.github/workflows/(api-image|ci)\.yml$)'; then api=true; fi
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "api=$api" >> "$GITHUB_OUTPUT"
 
@@ -164,6 +164,16 @@ jobs:
     with:
       push: false
 
+  api-image:
+    name: api image build and scan (no push, no secrets)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/api-image.yml
+    with:
+      push: false
+
   api-integration:
     name: api integration (postgres:17)
     needs: changes
@@ -211,7 +221,7 @@ jobs:
   ci-result:
     # Single required check: skipped conditional jobs count as success, any failure blocks.
     if: always()
-    needs: [changes, verify, sca, secrets, codeql, web-image, api-integration]
+    needs: [changes, verify, sca, secrets, codeql, web-image, api-image, api-integration]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
