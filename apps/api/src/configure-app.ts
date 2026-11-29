@@ -9,6 +9,7 @@ import {
   VERSION_HEADER,
   versionMiddleware,
 } from './http/version.middleware';
+import { accessLogMiddleware } from './observability/access-log.middleware';
 
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -23,6 +24,7 @@ export function configureApp(app: INestApplication): void {
   instance.disable('x-powered-by');
 
   app.use(requestIdMiddleware);
+  app.use(accessLogMiddleware);
   app.use(baseHeadersMiddleware);
   registerReadOnlyMethods(app);
   app.use(versionMiddleware);

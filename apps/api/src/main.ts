@@ -1,16 +1,20 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configureApp } from './configure-app';
 import { parseEnv } from './env';
+import { JsonLogger } from './observability/json-logger';
 
 async function bootstrap(): Promise<void> {
   const env = parseEnv();
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const logger = new JsonLogger(env.otelServiceName, env.logLevel);
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
+    logger,
+  });
   configureApp(app);
   await app.listen(env.port, '0.0.0.0');
-  new Logger('Bootstrap').log(`Listening on 0.0.0.0:${env.port}`);
+  logger.log(`Listening on 0.0.0.0:${env.port}`, 'Bootstrap');
 }
 
 bootstrap().catch((error: unknown) => {
