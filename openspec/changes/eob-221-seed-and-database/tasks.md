@@ -8,7 +8,7 @@ Owner decisions D-221-1..4 and D-221-6 (2026-11-29) are applied (design.md). Exi
 - [x] EOB-269 Migration `0004-tech-stack` (categories + skills, FK cascade) and the 3 categories / 19 skills from `TechStack.tsx` (dba)
 - [x] EOB-271 Migration `0005-projects` and the 5 projects from `ProjectShowcase.tsx` (`''` -> NULL) (dba)
 - [x] EOB-272 Migration `0006-story-passages` (empty in production, `dev-` placeholders in development/ci) (dba)
-- [ ] EOB-248 DBA review: migrations 0001-0006 equal schema.md (names, deferrability, partial index predicate), D-221-5 confirmed, grants and default privileges proven on Postgres 17 (dba)
+- [x] EOB-248 DBA review: migrations 0001-0006 equal schema.md (names, deferrability, partial index predicate), D-221-5 confirmed, grants and default privileges proven on Postgres 17 (dba)
 
 ## 2. Seed runner and migrator
 
