@@ -21,7 +21,7 @@ Owner decisions D-221-1..4 and D-221-6 (2026-11-29) are applied (design.md). Exi
 
 ## 4. Documentation
 
-- [ ] NEW-1 Docs and asset tooling: schema.md section 8 note for D-221-5 and section 6 key prefix (DBA wording), threat-model SR-API-9/SR-IMG-1 prefix text, `scripts/assets/prepare-image.mjs` + `scripts/assets/README.md` (upload command) and the URL cross-check test (seed prefix = Terraform output + prefix = README command = web `remotePatterns`). ADR 0003/0004/0005/0009/0014 amendments are already in the proposal commit (architect)
+- [ ] EOB-335 Docs and asset tooling: schema.md section 8 note for D-221-5 and section 6 key prefix (DBA wording), threat-model SR-API-9/SR-IMG-1 prefix text, `scripts/assets/prepare-image.mjs` + `scripts/assets/README.md` (upload command) and the URL cross-check test (seed prefix = Terraform output + prefix = README command = web `remotePatterns`). ADR 0003/0004/0005/0009/0014 amendments are already in the proposal commit (architect)
 
 ## 5. Release / infra (tracked in Linear, executed around and after the story and feature PRs; not part of this change's checklist)
 
