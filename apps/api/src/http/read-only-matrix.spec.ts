@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../app.module';
 import { configureApp } from '../configure-app';
+import { expectValid, responseDeclaresProblem } from '../testing/contract';
 
 interface IRaw {
   status: number;
@@ -34,6 +35,16 @@ const OVERRIDES = {
 };
 
 describe('read-only matrix (SR-API-1, D-214-2)', () => {
+  it('openapi.yaml declares the problem responses used here', () => {
+    for (const name of [
+      'MethodNotAllowed',
+      'NotFound',
+      'UnsupportedApiVersion',
+    ]) {
+      expect(responseDeclaresProblem(name)).toBe(true);
+    }
+  });
+
   let app: INestApplication;
   let port: number;
 
@@ -91,6 +102,7 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
       Object.keys(res.headers).filter((h) => h.startsWith('access-control-')),
     ).toEqual([]);
     const body = JSON.parse(res.body);
+    expectValid('Problem', body);
     expect(Object.keys(body).sort()).toEqual(
       ['detail', 'instance', 'requestId', 'status', 'title', 'type'].sort(),
     );
@@ -164,6 +176,7 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
     expect(head).toContain('X-Request-Id: cn-1');
     expect(head.toLowerCase()).not.toContain('access-control-');
     const body = JSON.parse(payload);
+    expectValid('Problem', body);
     expect(body.type).toBe(TYPE_405);
     expect(body.status).toBe(405);
     expect(body.requestId).toBe('cn-1');
@@ -203,6 +216,7 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
       expect(res.status).toBe(200);
       expect(res.headers.allow).toBeUndefined();
       expect(res.headers['cache-control']).toBe('no-store');
+      expectValid('Health', JSON.parse(res.body));
       expect(JSON.parse(res.body)).toEqual({ status: 'ok' });
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
     });
@@ -224,14 +238,15 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
       expect(res.headers['content-type']).toBe(PROBLEM_CT);
       if (method === 'GET') {
         const body = JSON.parse(res.body);
+        expectValid('Problem', body);
         expect(body.status).toBe(404);
         expect(body.requestId).toBe(res.headers['x-request-id']);
       }
     });
 
-    it('GET with an unsupported X-API-Version is 400 (non-health), health ignores it', async () => {
-      expect(
-        (await send('GET', '/hero', { 'x-api-version': '2' })).status,
+      const bad = await send('GET', '/hero', { 'x-api-version': '2' });
+      expect(bad.status).toBe(400);
+      expectValid('Problem', JSON.parse(bad.body));
       ).toBe(400);
       expect(
         (await send('GET', '/healthz', { 'x-api-version': '2' })).status,

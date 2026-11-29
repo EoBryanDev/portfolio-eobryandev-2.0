@@ -11,7 +11,7 @@ Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` 
 
 ## 2. Tests
 
-- [ ] EOB-253 Integration test of the 405 matrix (methods `POST PUT PATCH DELETE TRACE PROPFIND CONNECT` x the nine listed paths), override header and `_method`, body on `POST`, `OPTIONS` 204, each response validated against `docs/api/openapi.yaml` with the contract helper per D-214-4 (qa)
+- [x] EOB-253 Integration test of the 405 matrix (methods `POST PUT PATCH DELETE TRACE PROPFIND CONNECT` x the nine listed paths), override header and `_method`, body on `POST`, `OPTIONS` 204, each response validated against `docs/api/openapi.yaml` with the contract helper per D-214-4 (qa)
 - [x] EOB-316 Integration tests for versioning (test-only `@Version('1')` controller: absent, `1`, `1.0`, `2`, malformed, order 405 -> 400 -> 404), problem bodies (404, 500 without internals), health (`no-store`, version-neutral, 503 after `SIGTERM`), headers (request id reuse/replacement, `nosniff`, no `X-Powered-By`, no CORS); coverage >= 75 % (qa)
 
 ## 3. Image and pipelines
