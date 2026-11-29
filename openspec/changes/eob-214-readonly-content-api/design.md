@@ -111,7 +111,7 @@ No LB listener, DNS record, block volume, Object Storage requests or paid servic
 
 ## Migration Plan
 
-Release order after the story and feature PRs merge (no checkboxes in tasks.md): owner prerequisites (ADR 0014: OCIR Terraform, tokens, GitHub secrets/variables, `ocir-pull`; required checks) -> web registry move (seed, infra switch, pipeline switch, QA check) -> Cybersec gate -> feature merge into `main` (production gate) pushes the API image and bumps its digest (no workload uses it yet) -> EOB-208 AppProject/Application (infra gate) -> EOB-228 API manifests (infra gate) -> production smoke (SR-NET-4, API checks) -> 30-minute alert watch. Rollback: `git revert` of the EOB-228 merge removes the API; the web is unaffected because it does not call the API yet.
+Release order after the story and feature PRs merge (no checkboxes in tasks.md): owner prerequisites (ADR 0014: OCIR Terraform (repositories only), confirm the reused synit credential, GitHub secrets/variables, `ocir-pull`; required checks) -> web registry move (seed, infra switch, pipeline switch, QA check) -> Cybersec gate -> feature merge into `main` (production gate) pushes the API image and bumps its digest (no workload uses it yet) -> EOB-208 AppProject/Application (infra gate) -> EOB-228 API manifests (infra gate) -> production smoke (SR-NET-4, API checks) -> 30-minute alert watch. Rollback: `git revert` of the EOB-228 merge removes the API; the web is unaffected because it does not call the API yet.
 
 ## Decisions recorded (owner, 2026-11-29)
 
