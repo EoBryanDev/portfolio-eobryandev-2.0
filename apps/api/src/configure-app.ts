@@ -1,9 +1,14 @@
 import type { Server } from 'node:http';
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, VersioningType } from '@nestjs/common';
 import { baseHeadersMiddleware } from './http/base-headers.middleware';
 import { ProblemFilter } from './http/problem.filter';
 import { registerReadOnlyMethods } from './http/read-only-methods.middleware';
 import { requestIdMiddleware } from './http/request-id.middleware';
+import {
+  DEFAULT_VERSION,
+  VERSION_HEADER,
+  versionMiddleware,
+} from './http/version.middleware';
 
 const HEADERS_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -20,6 +25,12 @@ export function configureApp(app: INestApplication): void {
   app.use(requestIdMiddleware);
   app.use(baseHeadersMiddleware);
   registerReadOnlyMethods(app);
+  app.use(versionMiddleware);
+  app.enableVersioning({
+    type: VersioningType.HEADER,
+    header: VERSION_HEADER,
+    defaultVersion: DEFAULT_VERSION,
+  });
   app.useGlobalFilters(new ProblemFilter());
 
   const server = app.getHttpServer() as Server;
