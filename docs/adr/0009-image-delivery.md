@@ -27,3 +27,6 @@ Hardening (all mandatory, verified by tests SR-IMG-6):
 - Fallbacks: `portrait: null` uses the bundled `/hero-me.png`; project `image: null` uses the existing "Sem Imagem" placeholder; a load error hides the image without layout shift (FR-7).
 - The bucket namespace appears in `/_next/image?url=` (non-secret).
 - Always Free: optimizer CPU/memory fits in the web pod limits (NFR-C3). Bucket GETs are bounded by the size/quality set (about 100 per pod restart). Cloudflare edge caching keeps image bytes off the 10 Mbps free LB (NFR-F5).
+
+## Amendment 2026-11-29 (story EOB-221, D-221-6)
+SR-IMG-1 `remotePatterns.pathname` is `/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/**` (bucket `eobryandev`, project prefix; ADR 0003 amendment). Applied by EOB-256.
