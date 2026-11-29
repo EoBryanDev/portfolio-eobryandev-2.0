@@ -131,9 +131,9 @@ jobs:
             *) echo "::error::Node version in the image is '$nodev', expected major 24"; exit 1 ;;
           esac
           size="$(docker image inspect --format '{{.Size}}' "$cid")"
-          max=$((300 * 1000 * 1000))
+          max=$((250 * 1000 * 1000))
           if [ "$size" -gt "$max" ]; then
-            echo "::error::image size $size bytes exceeds 300 MB ($max bytes)"
+            echo "::error::image size $size bytes exceeds 250 MB ($max bytes)"
             exit 1
           fi
           echo "runtime checks passed: user=$user node=$nodev size=$size bytes"
