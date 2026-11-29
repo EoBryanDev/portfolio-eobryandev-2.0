@@ -3,7 +3,7 @@
 Epic P-EOB-5. Scope: docs/scope/dynamic-portfolio-api.md. Contract: docs/api/openapi.yaml. NFRs: docs/architecture/nfr.md. Threat model: docs/security/threat-model.md. Data model: docs/data/schema.md.
 
 Decision status (2026-11-28):
-- Accepted (all ADRs): 0001 monorepo, 0002 Postgres + read-only role + DBA D1-D3, 0003 public bucket, 0004 GitOps topology, 0005 Kysely + `pg` (up/down migrations via the Kysely Migrator), 0006 Vitest + unplugin-swc, 0007 server fetch / revalidate 300 s / stale-on-error, 0008 cluster-internal API + NetworkPolicies, 0009 Next image optimizer with SR-IMG-0..6, 0010 header versioning `X-API-Version`, 0011 origin lockdown via OCI security list limited to Cloudflare IP ranges (infra gate to apply), 0012 production-only with ephemeral validation, 0013 CSP. Proposed: 0014 OCIR as the image registry (supersedes the GHCR part of 0004; images `<region-key>.ocir.io/<ns>/portfolio-{web,api,api-migrator}`).
+- Accepted (all ADRs): 0001 monorepo, 0002 Postgres + read-only role + DBA D1-D3, 0003 public bucket, 0004 GitOps topology, 0005 Kysely + `pg` (up/down migrations via the Kysely Migrator), 0006 Vitest + unplugin-swc, 0007 server fetch / revalidate 300 s / stale-on-error, 0008 cluster-internal API + NetworkPolicies, 0009 Next image optimizer with SR-IMG-0..6, 0010 header versioning `X-API-Version`, 0011 origin lockdown via OCI security list limited to Cloudflare IP ranges (infra gate to apply), 0012 production-only with ephemeral validation, 0013 CSP. 0014 OCIR as the image registry, private repos (supersedes the GHCR part of 0004; images `<region-key>.ocir.io/<ns>/portfolio-{web,api,api-migrator}`).
 
 Hard constraint: everything fits the OCI Always Free plan (section 10).
 

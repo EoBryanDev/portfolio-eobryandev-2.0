@@ -29,10 +29,25 @@ CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract
 - **THEN** the image is pushed to OCIR as `<region-key>.ocir.io/<tenancy-namespace>/portfolio-api:<short-sha>` without `:latest`
 - **AND** the bump commit changes only the `portfolio-api` entry of `k8s/apps/apps/portfolio/kustomization.yaml`
 
+### Requirement: Images live in private OCIR and are deployed by digest
+The web, API and migrator images SHALL be pushed only to private OCIR repositories `<OCIR_REGISTRY>/<OCIR_NAMESPACE>/<name>` with immutable short-SHA tags (never `:latest`) after the image scan passes, and the GitOps manifests MUST reference them by digest only, pulled with the `ocir-pull` secret.
+
+#### Scenario: Registry switch keeps the deployed digest
+- **GIVEN** the web image currently deployed from GHCR by digest
+- **WHEN** it is copied to OCIR before the manifests change
+- **THEN** the OCIR digest is identical to the deployed digest
+- **AND** the manifests switch to the OCIR path with that same digest while the previous pod keeps serving
+
+#### Scenario: OCIR credentials are scoped
+- **GIVEN** the workflows in `.github/workflows`
+- **WHEN** CI checks the secret references
+- **THEN** `secrets.OCIR_*` appears only in the image push jobs and `secrets.OCI_CLI_*` only in the retention workflow
+- **AND** `ephemeral.yml` references no secret
+
 ## MODIFIED Requirements
 
 ### Requirement: Every story pull request is validated in an ephemeral environment
-An `ephemeral.yml` workflow SHALL run on story pull requests on a free `ubuntu-24.04-arm` runner without secrets, start the pull request's web image, the current production web image and the pull request's API image (with production-like hardening: uid 1001, read-only root filesystem, all capabilities dropped) with docker compose, run the Playwright suites against them, including the `api` suite that checks the API against `docs/api/openapi.yaml`, and upload reports, traces and screenshots as artifacts.
+An `ephemeral.yml` workflow SHALL run on story pull requests on a free `ubuntu-24.04-arm` runner without secrets, start the pull request's web image, a baseline web image built from the commit currently deployed in production (no registry pull, ADR 0014) and the pull request's API image (with production-like hardening: uid 1001, read-only root filesystem, all capabilities dropped) with docker compose, run the Playwright suites against them, including the `api` suite that checks the API against `docs/api/openapi.yaml`, and upload reports, traces and screenshots as artifacts.
 
 #### Scenario: Ephemeral run produces evidence
 - **GIVEN** a story pull request into a feature branch
