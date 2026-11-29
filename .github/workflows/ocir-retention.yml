@@ -9,8 +9,8 @@ name: OCIR retention (prune old images, keep deployed digests)
 #
 # Fail closed (no delete for that repo, job fails with ::error::): deployed digest unreadable or absent
 # in the registry, previous-digest history unreadable, or an empty keep-set for a repo that has images.
-# Note: portfolio-api / portfolio-api-migrator have no digest in oci-infra until their first deploy
-# (EOB-228 / EOB-265); until then those repos abort without deleting (expected, safe).
+# A repo with ZERO images in OCIR (portfolio-api / portfolio-api-migrator before their first push and deploy,
+# EOB-228 / EOB-265) is SKIPPED with a notice in the summary (not an error).
 #
 # DRY RUN: dispatch input `dry_run` (default true). Scheduled runs are dry until the repo variable
 # OCIR_RETENTION_ENFORCE=true exists. Owner flow: let the first two scheduled runs (or two manual
@@ -140,13 +140,26 @@ jobs:
             case "$repo" in portfolio-web) kpath="$WEB_KUSTOMIZATION" ;; *) kpath="$API_KUSTOMIZATION" ;; esac
             echo "" >> "$GITHUB_STEP_SUMMARY"; echo "### $repo" >> "$GITHUB_STEP_SUMMARY"
 
-            # 1. deployed digest (current file on the default branch of the infra repo)
+            # 0. list the registry first: zero images means nothing to prune (never deployed yet): skip, not an error
+            if ! oci artifacts container image list --compartment-id "$OCI_CLI_TENANCY" --repository-name "$repo" --all \
+                > "$work/$repo.images.json"; then
+              echo "::error::$repo: OCI image list failed; nothing deleted for this repo"; fail=1
+              echo "ABORTED: OCI list failed." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+            [ -s "$work/$repo.images.json" ] || echo '{"data":{"items":[]}}' > "$work/$repo.images.json"
+
+            if [ "$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["data"]["items"]) if isinstance(d,dict) and "items" in d.get("data",{}) else len(d))' "$work/$repo.images.json")" = 0 ]; then
+              echo "::notice::$repo: no images in OCIR, skipped"
+              echo "SKIPPED: no images in OCIR yet (nothing to prune)." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+
+            # 1. deployed digest (the repo HAS images here: any failure below aborts without deleting) (current file on the default branch of the infra repo)
             if ! gh_raw "$kpath" > "$work/$repo.cur.yaml"; then
               echo "::error::$repo: cannot read $kpath from $INFRA_REPO; nothing deleted for this repo"; fail=1
               echo "ABORTED: infra kustomization unreadable." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
             fi
             if ! deployed="$(python3 -I "$sel" digest "$repo" "$work/$repo.cur.yaml")"; then
-              echo "::error::$repo: no deployed digest in $kpath (not deployed yet?); nothing deleted for this repo"; fail=1
+              echo "::error::$repo: no deployed digest in $kpath while the registry has images; nothing deleted for this repo"; fail=1
               echo "ABORTED: no deployed digest in the infra kustomization." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
             fi
 
@@ -167,14 +180,6 @@ jobs:
               echo "ABORTED: history file read failed." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
             fi
             echo "deployed=$deployed previous=${previous:-none}"
-
-            # 3. list the registry
-            if ! oci artifacts container image list --compartment-id "$OCI_CLI_TENANCY" --repository-name "$repo" --all \
-                > "$work/$repo.images.json"; then
-              echo "::error::$repo: OCI image list failed; nothing deleted for this repo"; fail=1
-              echo "ABORTED: OCI list failed." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
-            fi
-            [ -s "$work/$repo.images.json" ] || echo '{"data":{"items":[]}}' > "$work/$repo.images.json"
 
             # 4. selection (fails closed with exit 4)
             if ! python3 -I "$sel" select "$work/$repo.images.json" "$KEEP_NEWEST" "$deployed" "$previous" > "$work/$repo.plan.json"; then
