@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 // Production smoke (EOB-237). GET only, no secrets, no data mutation.
-// Run: PROD_URL=https://eobryandev.synit.top [EXPECT_HEALTH=1] npx playwright test --project=production specs/production-smoke.spec.ts
-// EXPECT_HEALTH=1 enables the checks that need cutover step 2 in production
-// (/healthz, /readyz, security headers, CSP report-only). Without it they are skipped.
-const expectHealth = process.env.EXPECT_HEALTH === '1';
+// Run: PROD_URL=https://eobryandev.synit.top [EXPECT_NEW_IMAGE=1] npx playwright test --project=production specs/production-smoke.spec.ts
+// EXPECT_NEW_IMAGE=1 (alias EXPECT_HEALTH=1) asserts the new-image behaviour: /healthz, /readyz,
+// SR-HDR-2 headers, CSP report-only, no X-Powered-By. The new image ships in cutover STEP 1
+// (D-210-1 = A); step 2 only adds hardened manifests. Set it for EOB-306 (after step 1) and
+// EOB-307 (after step 2). Leave it unset only pre-cutover, against the old production image.
+const expectNewImage =
+  process.env.EXPECT_NEW_IMAGE === '1' || process.env.EXPECT_HEALTH === '1';
 const IMG = '/_next/image?url=%2Fhero-me.png&w=640&q=75';
 const ACCEPT = { accept: 'image/avif,image/webp,*/*' };
 
@@ -47,8 +50,8 @@ test.describe('health', () => {
   for (const path of ['/healthz', '/readyz']) {
     test(`${path} 200 {"status":"ok"} no-store`, async ({ request }) => {
       test.skip(
-        !expectHealth,
-        'health endpoints ship in cutover step 2; set EXPECT_HEALTH=1 once live',
+        !expectNewImage,
+        'health endpoints ship with the new image (cutover step 1); set EXPECT_NEW_IMAGE=1 after step 1',
       );
       const res = await timed(`GET ${path}`, () => request.get(path));
       expect(res.status()).toBe(200);
@@ -61,8 +64,8 @@ test.describe('health', () => {
 test.describe('headers', () => {
   test('/ and optimizer never expose X-Powered-By', async ({ request }) => {
     test.skip(
-      !expectHealth,
-      'the live pre-cutover image still sends X-Powered-By: Next.js; set EXPECT_HEALTH=1 once step 2 is live',
+      !expectNewImage,
+      'the live pre-cutover image still sends X-Powered-By: Next.js; set EXPECT_NEW_IMAGE=1 after step 1',
     );
     for (const p of ['/', IMG]) {
       const res = await request.get(p, { headers: ACCEPT });
@@ -74,8 +77,8 @@ test.describe('headers', () => {
     request,
   }) => {
     test.skip(
-      !expectHealth,
-      'headers ship in cutover step 2; set EXPECT_HEALTH=1 once live',
+      !expectNewImage,
+      'headers ship with the new image (cutover step 1); set EXPECT_NEW_IMAGE=1 after step 1',
     );
     const h = (await request.get('/')).headers();
     expect(h['x-content-type-options']).toBe('nosniff');

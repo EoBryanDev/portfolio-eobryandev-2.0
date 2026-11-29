@@ -70,8 +70,8 @@ Facts that drive the order:
 - Story merges into the feature branch do not deploy; production changes only when the owner merges the feature PR into `main`.
 
 Plan (D-210-1 option A, two gated steps):
-1. Right after the EOB-210 story PR merges into the feature branch, the owner merges feature EOB-195 into `main` (Cybersec gate + production gate; D-210-2). That merge commit deletes `docker-deploy.yml` and adds `web-deploy.yml`. `web-deploy.yml` builds, scans, pushes `:<sha>` and bumps the digest in the existing `app.yaml` setup. Rolling update with readiness on `/`, `maxUnavailable: 0`. QA runs smoke part 1 and the no-downtime probe loop.
-2. Infra gate + production gate: merge the EOB-222 `oci-infra` PR (rebased on the bot bump, not touching the `images[]` digest). Rolling update to the hardened pod spec with `/healthz`/`/readyz`. QA runs smoke part 2 (adds pod spec and hardening checks) and the probe loop.
+1. Right after the EOB-210 story PR merges into the feature branch, the owner merges feature EOB-195 into `main` (Cybersec gate + production gate; D-210-2). That merge commit deletes `docker-deploy.yml` and adds `web-deploy.yml`. `web-deploy.yml` builds, scans, pushes `:<sha>` and bumps the digest in the existing `app.yaml` setup. Rolling update with readiness on `/`, `maxUnavailable: 0`. QA runs smoke part 1 (suite with `EXPECT_NEW_IMAGE=1`: the new image already serves `/healthz`, `/readyz`, SR-HDR-2 headers, no `X-Powered-By`) and the no-downtime probe loop.
+2. Infra gate + production gate: merge the EOB-222 `oci-infra` PR (rebased on the bot bump, not touching the `images[]` digest). Rolling update to the hardened pod spec with `/healthz`/`/readyz`. QA runs smoke part 2 (suite again with `EXPECT_NEW_IMAGE=1`; adds pod spec and hardening checks) and the probe loop.
 3. 30-minute watch of the existing alerts after each step (DevOps).
 
 Rollback: step 2 by `git revert` of the manifests commit (back to the step 1 state); step 1 by `git revert` of the bump commit (back to `34abed4`; the old image works with the old manifests). Each needs the rollback gate. Reverting the app-repo merge is not needed to roll back production.
