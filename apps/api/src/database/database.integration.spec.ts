@@ -12,6 +12,7 @@ import { createDatabase } from './database.module';
 import type { IDatabase } from './database.types';
 import { DatabaseHealth } from './database-health';
 import { EXPECTED_MIGRATION } from './expected-migration';
+import { MIGRATIONS } from './migrations';
 import {
   appliedMigrationNames,
   runMigrations,
@@ -56,16 +57,18 @@ describe.skipIf(!ADMIN_URL)('database layer (real Postgres 17)', () => {
   });
 
   it('runs up, down, up with identical privileges and bookkeeping', async () => {
+    const all = Object.keys(MIGRATIONS).sort();
     const first = await runMigrations(owner, 'up');
-    expect(first.applied).toEqual([EXPECTED_MIGRATION]);
+    expect(first.applied).toEqual(all);
+    expect(all.at(-1)).toBe(EXPECTED_MIGRATION);
     const afterUp = await privilegeSnapshot(admin);
 
     const down = await runMigrations(owner, 'down');
-    expect(down.applied).toEqual([EXPECTED_MIGRATION]);
+    expect(down.applied).toEqual([...all].reverse());
     expect(await appliedMigrationNames(owner)).toEqual([]);
 
     await runMigrations(owner, 'up');
-    expect(await appliedMigrationNames(owner)).toEqual([EXPECTED_MIGRATION]);
+    expect(await appliedMigrationNames(owner)).toEqual(all);
     expect(await privilegeSnapshot(admin)).toBe(afterUp);
     expect((await runMigrations(owner, 'up')).applied).toEqual([]);
   });
