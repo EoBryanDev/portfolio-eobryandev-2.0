@@ -286,11 +286,14 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
       [
         'more than 20 passages',
         (d) => {
-          d.storyPassages = Array.from({ length: 21 }, (_, i) => ({
-            slug: `p-${i + 1}`,
-            text: `${SECRET} ${i}`,
-            sort_order: i + 1,
-          }));
+          (d as { storyPassages: unknown }).storyPassages = Array.from(
+            { length: 21 },
+            (_, i) => ({
+              slug: `p-${i + 1}`,
+              text: `${SECRET} ${i}`,
+              sort_order: i + 1,
+            }),
+          );
         },
       ],
       [
