@@ -61,17 +61,27 @@ jobs:
       # digest. Falls back to the default digest in the compose file on failure.
       - name: Resolve production baseline image
         run: |
-          tag=$(curl --fail --silent --show-error --location \
-            https://raw.githubusercontent.com/eobryandev/oci-infra/main/k8s/apps/apps/portfolio/kustomization.yaml \
-            | sed -n 's/^[[:space:]]*newTag:[[:space:]]*"\{0,1\}\([0-9a-f]\{7,40\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -n1) || tag=""
-          digest=""
-          if [ -n "$tag" ]; then
-            digest=$(docker buildx imagetools inspect "ghcr.io/eobryandev/portfolio-web:${tag}" 2>/dev/null \
-              | sed -n 's/^Digest:[[:space:]]*\(sha256:[0-9a-f]\{64\}\)$/\1/p' | head -n1) || digest=""
+          kust=$(curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/eobryandev/oci-infra/main/k8s/apps/apps/portfolio/kustomization.yaml) || kust=""
+          # Scope to the portfolio-web images entry; read digest (post-cutover) or newTag (legacy).
+          entry=$(printf '%s\n' "$kust" | awk '
+            /^[[:space:]]*-[[:space:]]*name:/ { inweb = ($0 ~ /portfolio-web[[:space:]"]*$/) }
+            inweb { print }')
+          digest=$(printf '%s\n' "$entry" \
+            | sed -n 's/^[[:space:]]*digest:[[:space:]]*"\{0,1\}\(sha256:[0-9a-f]\{64\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -n1)
+          source="digest"
+          if [ -z "$digest" ]; then
+            source="newTag"
+            tag=$(printf '%s\n' "$entry" \
+              | sed -n 's/^[[:space:]]*newTag:[[:space:]]*"\{0,1\}\([0-9a-f]\{7,40\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -n1)
+            if [ -n "$tag" ]; then
+              digest=$(docker buildx imagetools inspect "ghcr.io/eobryandev/portfolio-web:${tag}" 2>/dev/null \
+                | sed -n 's/^Digest:[[:space:]]*\(sha256:[0-9a-f]\{64\}\)$/\1/p' | head -n1) || digest=""
+            fi
           fi
           if [ -n "$digest" ]; then
             echo "BASELINE_IMAGE=ghcr.io/eobryandev/portfolio-web@${digest}" >> "$GITHUB_ENV"
-            echo "Baseline: production tag ${tag} -> ${digest}"
+            echo "Baseline: production ${source} -> ${digest}"
           else
             echo "::warning::Could not resolve production baseline; using pinned default from compose.ephemeral.yaml"
           fi
