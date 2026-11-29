@@ -65,3 +65,20 @@ export interface ISeedStoryPassage {
   readonly text: string;
   readonly sort_order: number;
 }
+
+export type TSeedProfileName = 'production' | 'development' | 'ci';
+
+/**
+ * Everything one SEED_PROFILE writes. Same name and shape as `ISeedData` of the seed runner
+ * (EOB-254, seed/types.ts); defined here because that file is not in this branch, so the merge is a
+ * replacement of the declaration. `profile` is the SEED_PROFILE name, `profiles` the profile rows.
+ */
+export interface ISeedData {
+  readonly profile: TSeedProfileName;
+  readonly profiles: readonly ISeedProfile[];
+  readonly careerEntries: readonly ISeedCareerEntry[];
+  readonly techCategories: readonly ISeedTechCategory[];
+  readonly techSkills: readonly ISeedTechSkill[];
+  readonly projects: readonly ISeedProject[];
+  readonly storyPassages: readonly ISeedStoryPassage[];
+}
