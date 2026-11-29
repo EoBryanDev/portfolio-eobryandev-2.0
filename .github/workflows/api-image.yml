@@ -163,7 +163,7 @@ jobs:
           # distroless: entrypoint is node, so only the args (= CMD) are overridden, as in the K8s Job
           run_migrator() {
             docker run --rm --network migrator-check \
-              -e NODE_ENV=production -e OTEL_SDK_DISABLED=true -e SEED_PROFILE=ci \
+              -e NODE_ENV=production -e OTEL_SDK_DISABLED=true -e SEED_PROFILE=ci -e ASSETS_BASE_URL=https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/ \
               -e 'DATABASE_URL=postgresql://eobryandev_portifolio_app:ephemeral-app-pw@migrator-pg:5432/eobryandev-portifolio?sslmode=disable' \
               "$cid" --max-old-space-size=160 --import ./dist/observability/otel.js dist/database/migrator/main.js
           }
