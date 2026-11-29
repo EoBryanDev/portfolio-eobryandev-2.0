@@ -60,7 +60,11 @@ const LEVELS = {
   Intermediário: 'INTERMEDIATE',
   Básico: 'BASIC',
 } as const;
-const ICONS = { Layers: 'LAYERS', Terminal: 'TERMINAL', Users: 'USERS' } as const;
+const ICONS = {
+  Layers: 'LAYERS',
+  Terminal: 'TERMINAL',
+  Users: 'USERS',
+} as const;
 
 function heroText(): string {
   return readFileSync(resolve(COMPONENTS, 'Hero.tsx'), 'utf8');
