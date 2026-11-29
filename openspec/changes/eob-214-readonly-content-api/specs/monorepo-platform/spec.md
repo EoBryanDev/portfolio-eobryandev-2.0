@@ -26,8 +26,8 @@ CI and deploy workflows SHALL run the API jobs when `apps/api`, the API contract
 #### Scenario: API deploy bumps only the API digest
 - **GIVEN** a push to `main` that changes `apps/api/`
 - **WHEN** `api-deploy.yml` runs
-- **THEN** the image is pushed to OCIR as `<region-key>.ocir.io/<tenancy-namespace>/portfolio-api:<short-sha>` without `:latest`
-- **AND** the bump commit changes only the `portfolio-api` entry of `k8s/apps/apps/portfolio/kustomization.yaml`
+- **THEN** the image is pushed to OCIR as `<OCIR_REGISTRY>/<OCIR_NAMESPACE>/portfolio-api:<short-sha>` (`phx.ocir.io`) without `:latest`
+- **AND** the bump commit changes only the `portfolio-api` entry of `k8s/apps/apps/portfolio-api/kustomization.yaml`
 
 ### Requirement: Images live in private OCIR and are deployed by digest
 The web, API and migrator images SHALL be pushed only to private OCIR repositories `<OCIR_REGISTRY>/<OCIR_NAMESPACE>/<name>` with immutable short-SHA tags (never `:latest`) after the image scan passes, and the GitOps manifests MUST reference them by digest only, pulled with the `ocir-pull` secret.

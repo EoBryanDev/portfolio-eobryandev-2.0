@@ -94,7 +94,7 @@ Naming follows docs/rules/coding.md: kebab-case files with role suffixes, `I`-pr
 - `next.config.ts`: a single `remotePatterns` entry for the bucket path, `maximumRedirects: 0`, SVG off, bounded sizes/qualities, long `minimumCacheTTL`, cache dir on an emptyDir.
 - `portrait: null` -> bundled `/hero-me.png`; project `image: null` -> "Sem Imagem" placeholder; load error -> hidden without layout shift.
 
-## 7. Kubernetes wiring (infra repo `k8s/apps/apps/portfolio/`, own Argo Application + AppProject)
+## 7. Kubernetes wiring (infra repo: web in `k8s/apps/apps/portfolio/`, API and migrator in `k8s/apps/apps/portfolio-api/`, AppProject `portfolio`)
 
 | Object | Notes |
 |---|---|
@@ -142,7 +142,7 @@ All three workloads use the SR-K8S-1 `securityContext`. Images are referenced by
 3. **Origin lockdown** (ADR 0011, accepted): `network.tf` security list 80/443 limited to `cloudflare_ip_ranges` (option A), affecting all apps; scheduled monthly `terraform plan` for drift.
 4. **DNS:** none.
 5. **Postgres** `k8s/apps/infra/postgres/manifests/provision-portfolio.yaml`: role `eobryandev_portifolio_ro` with grants and settings (ADR 0002, SR-DB-2/3), `REVOKE ALL ON DATABASE ... FROM PUBLIC`, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`; Secret `portfolio-db-ro` in ns `databases` (imperative).
-6. **App manifests** `k8s/apps/apps/portfolio/`: split into `web.yaml`, `api.yaml`, `migrate.yaml`, `network-policies.yaml`, `flags.yaml`, `middleware.yaml`; add `portfolio-api` / `portfolio-api-migrator` to `kustomization.yaml` `images:`; switch web probes; add web env; add the security contexts.
+6. **App manifests** `k8s/apps/apps/portfolio/`: split into `web.yaml`, `api.yaml`, `migrate.yaml`, `network-policies.yaml`, `flags.yaml`, `middleware.yaml`; API and migrator manifests and their `images:` (`portfolio-api`, `portfolio-api-migrator`, OCIR, digest only) go in `k8s/apps/apps/portfolio-api/kustomization.yaml` instead (EOB-228, ADR 0004); switch web probes; add web env; add the security contexts.
 7. **Argo:** dedicated `Application` + `AppProject` `portfolio` (SR-GO-1); remove `apps/portfolio` from the root-app kustomization.
 8. **Secrets in ns `apps`** (imperative, README procedure SR-SEC-2): `portfolio-api` (ro URL) and `portfolio-api-migrator` (owner URL), FQDN host, `sslmode=require`; rotation runbook SR-SEC-3.
 9. **Observability:** dashboard JSON for both services and the PrometheusRule alerts in nfr.md section 5.
