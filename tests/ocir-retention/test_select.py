@@ -81,6 +81,20 @@ class T(unittest.TestCase):
         p = sel.select([], 10, dg(1))
         self.assertEqual((p["delete"], p["keep"]), ([], []))
 
+    def test_zero_images_never_deployed_is_skipped_not_aborted(self):
+        for dep in (None, "", "garbage"):
+            p = sel.select([], 10, dep)
+            self.assertTrue(p["skipped"])
+            self.assertEqual(p["delete"], [])
+
+    def test_repo_with_images_and_no_deployed_digest_still_aborts(self):
+        with self.assertRaises(SystemExit):
+            sel.select(imgs(3), 10, None)
+
+    def test_deployed_absent_from_listing_is_reported(self):
+        p = sel.select(imgs(12), 10, dg(99))
+        self.assertFalse(p["deployed_in_registry"])  # workflow aborts on this when images exist
+
     def test_keep_zero_without_deployed_in_registry_aborts(self):
         with self.assertRaises(SystemExit):
             sel.select(imgs(3), 0, dg(99))
@@ -102,6 +116,11 @@ class T(unittest.TestCase):
             self.assertEqual(self.run_cli("digest", "portfolio-web", k).stdout.strip(), dg(7))
             self.assertEqual(self.run_cli("digest", "portfolio-api", k).returncode, 3)
             self.assertEqual(self.run_cli("select", j, "10", "").returncode, 4)
+            e = os.path.join(d, "e.json")
+            json.dump({"data": {"items": []}}, open(e, "w"))
+            r0 = self.run_cli("select", e, "10", "")
+            self.assertEqual(r0.returncode, 0)
+            self.assertTrue(json.loads(r0.stdout)["skipped"])
             r = self.run_cli("select", j, "10", dg(0), "")
             self.assertEqual(r.returncode, 0)
             self.assertEqual(len(json.loads(r.stdout)["delete"]), 1)  # 0 protected -> only ocid.1 deleted

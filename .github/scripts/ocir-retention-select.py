@@ -10,7 +10,8 @@
 images.json is the output of `oci artifacts container image list --all` ({"data":{"items":[...]}}
 or a bare item list). Items are grouped by digest (one digest may carry several tags); the unit of
 deletion is the item id. A digest is kept if it is among the N newest (time-created) distinct digests
-or equals the deployed/previous digest. There is no age/pull-based rule, by design.
+or equals the deployed/previous digest. A repo with zero images is skipped (no error even without a
+deployed digest); a repo WITH images and no valid deployed digest aborts (exit 4). There is no age/pull-based rule, by design.
 """
 import json
 import re
@@ -54,6 +55,8 @@ def digest_for(repo, text):
 
 
 def select(items, keep_newest, deployed, previous=None):
+    if not items:  # nothing in the registry: nothing to delete, never an error (never deployed yet)
+        return {"keep": [], "delete": [], "skipped": True, "deployed_in_registry": False, "previous_in_registry": False}
     if not deployed or not DIGEST.match(deployed):
         raise SystemExit("deployed digest missing or invalid: refusing to select")
     protected = {deployed}
@@ -77,6 +80,7 @@ def select(items, keep_newest, deployed, previous=None):
                  for d in newest_first if d in keep],
         "delete": [{"id": i["id"], "digest": i["digest"], "tag": i.get("version", ""),
                     "time-created": i.get("time-created", "")} for i in delete],
+        "skipped": False,
         "deployed_in_registry": deployed in by_digest,
         "previous_in_registry": bool(previous) and previous in by_digest,
     }
