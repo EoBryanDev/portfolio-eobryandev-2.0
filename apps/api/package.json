@@ -30,8 +30,11 @@
     "@swc/core": "1.16.22",
     "@types/express": "5.0.6",
     "@types/node": "24.19.4",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "typescript": "5.9.3",
     "unplugin-swc": "2.0.0",
-    "vitest": "4.1.5"
+    "vitest": "4.1.5",
+    "yaml": "2.9.1"
   }
 }
