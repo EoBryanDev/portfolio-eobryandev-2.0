@@ -16,7 +16,7 @@ Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` 
 
 ## 3. Image and pipelines
 
-- [ ] EOB-252 `apps/api/Dockerfile` target `runtime` (turbo prune, Node 24 slim builder and distroless `nodejs24` runner pinned by digest, `pnpm deploy --prod`, `USER 1001:1001`, OTel preload in `CMD`), `.dockerignore` entries; image <= 250 MB, starts and answers `/readyz` within 10 s (devops)
+- [x] EOB-252 `apps/api/Dockerfile` target `runtime` (turbo prune, Node 24 slim builder and distroless `nodejs24` runner pinned by digest, `pnpm deploy --prod`, `USER 1001:1001`, OTel preload in `CMD`), `.dockerignore` entries; image <= 250 MB, starts and answers `/readyz` within 10 s (devops)
 - [ ] EOB-317 `api-image.yml` reusable workflow (arm64 build, Trivy image scan fixable HIGH/CRITICAL, Trivy config scan, CycloneDX SBOM, no shell/package manager, uid 1001, Node 24 checks, optional push by SHA with digest output) and `ci.yml` API path filter (`apps/api/**`, `docs/api/openapi.yaml`, lockfile, workspace and turbo config, `api-image.yml`) running API verify + image scan only when it matches (devops)
 - [ ] EOB-264 `api-deploy.yml` (push to `main` with the API path filters, audit, `api-image.yml` push `:<sha>` without `:latest`, bump job in environment `production-gitops` with `concurrency: gitops-portfolio`, `git pull --rebase`, digest bump of `portfolio-api` only, diff assertion), SHA-pinned actions, `permissions: contents: read` (devops)
 
