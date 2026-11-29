@@ -1,6 +1,6 @@
-Draft for the proposal gate. Existing Linear TASKs (docs/scope/backlog.md) keep their IDs; `[T?]` marks a new task or a split, to be created by the Product Owner after the gate. Each item fits one task branch, and each QA item takes at most about 20 minutes to validate. Decisions D-214-1..4 are in design.md.
+Decisions D-214-1..4 decided by the owner on 2026-11-29 (all option A, see design.md). Existing Linear TASKs (docs/scope/backlog.md) keep their IDs; `[T?]` marks a new task or a split, to be created by the Product Owner after the gate. Each item fits one task branch, and each QA item takes at most about 20 minutes to validate.
 
-Gate follow-up (Architect, before EOB-247 starts, after D-214-2): clarify `OPTIONS` (204 + `Allow`), `CONNECT`/`TRACE` (405) and Node-rejected method tokens (400) in the `info.description` of `docs/api/openapi.yaml`.
+Contract clarification done (Architect, commit 901dc5c, D-214-2 = A): `OPTIONS` (204 + `Allow`), `CONNECT`/`TRACE` (405) and Node-rejected method tokens (400) in the `info.description` of `docs/api/openapi.yaml`. No database work in this story: `pg-main`, the read-only role and the migrator are EOB-221.
 
 ## 1. API application
 

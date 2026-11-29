@@ -10,6 +10,8 @@ Goals: FR-8 enforced in the application (405 on every non-read method, every pat
 
 Non-goals: content endpoints, `ETag`/`Cache-Control: public` on content (NFR-F2, content stories), database pool, migrations, seed, `/readyz` database check (EOB-217), web consumption (EOB-218), web NetworkPolicy SR-NET-3 and migrator policy SR-NET-2 (see Follow-ups), rate limiting (SR-RL-3: not needed with ADR 0008).
 
+**No database is provisioned or configured by this story** (owner note, 2026-11-29). The database already exists: CNPG cluster `pg-main` in `oci-infra` (ADR 0002), managed by GitOps/Argo. The read-only role, `REVOKE PUBLIC` and its Secret (EOB-206), the DB layer and `/readyz` database check (EOB-217) and the migrator PreSync Job and API Secret wiring (EOB-227) all belong to story EOB-221. This story only pre-opens NetworkPolicy egress to pg-main 5432 (SR-NET-1) so EOB-221 needs no policy change; the API Deployment carries no `DATABASE_URL`.
+
 ## Decisions (Architect, technical)
 
 ### T1. `apps/api` skeleton
@@ -23,13 +25,13 @@ Non-goals: content endpoints, `ETag`/`Cache-Control: public` on content (NFR-F2,
 Order, all registered with `app.use()` in `configure-app.ts` before Nest's router, so they also run for unknown paths:
 1. request id (SR-API-4): reuse `X-Request-Id` only if it matches `^[A-Za-z0-9._-]{1,64}$`, else `crypto.randomUUID()`; set on the response; stored on the request for logs and problems.
 2. base headers (SR-API-8): `X-Content-Type-Options: nosniff`; `x-powered-by` disabled; no CORS headers ever.
-3. **read-only method middleware**: `GET` and `HEAD` pass; `OPTIONS` answers `204` with `Allow: GET, HEAD, OPTIONS` on every path (D-214-2, recommendation A); any other method answers `405` problem+json (`type .../problems/method-not-allowed`, `detail: "This API is read-only."`) with `Allow: GET, HEAD, OPTIONS`, without reading the body. It inspects only `req.method` as parsed by Node: `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override` and `_method` are never consulted (no method-override package exists in the tree; a test proves the header is ignored).
+3. **read-only method middleware**: `GET` and `HEAD` pass; `OPTIONS` answers `204` with `Allow: GET, HEAD, OPTIONS` on every path (D-214-2 = A, decided 2026-11-29); any other method answers `405` problem+json (`type .../problems/method-not-allowed`, `detail: "This API is read-only."`) with `Allow: GET, HEAD, OPTIONS`, without reading the body. It inspects only `req.method` as parsed by Node: `X-HTTP-Method-Override`, `X-HTTP-Method`, `X-Method-Override` and `_method` are never consulted (no method-override package exists in the tree; a test proves the header is ignored).
 4. version middleware (T3).
 5. Nest router -> controllers; unmatched path -> `NotFoundException` -> problem filter (`404 .../problems/not-found`).
 
 Two cases do not reach Express and are handled explicitly:
 - `CONNECT`: Node's `http.Server` emits `connect` instead of `request`, and with no listener it destroys the socket. `configure-app.ts` registers `server.on('connect', ...)` that writes a raw `405` problem response with `Allow` and `X-Request-Id`, then ends the socket.
-- Method tokens Node's parser does not know (e.g. `FOO`): Node answers `400 Bad Request` and closes the connection before any application code runs. Accepted: no write is possible, and the contract will state it (D-214-2).
+- Method tokens Node's parser does not know (e.g. `FOO`): Node answers `400 Bad Request` and closes the connection before any application code runs. Accepted: no write is possible, and the contract states it (D-214-2 = A; `docs/api/openapi.yaml` `info.description` updated in commit 901dc5c).
 
 Body parsing is off: `NestFactory.create(AppModule, { bodyParser: false })`. No upload, no static files, no `/docs`.
 
@@ -46,7 +48,7 @@ One global exception filter and one problem builder shared with the raw middlewa
 
 ### T5. Health endpoints
 - `/healthz`: 200 `{"status":"ok"}`, `Cache-Control: no-store`, no dependency checks.
-- `/readyz` in this story: 200 `{"status":"ok","checks":{}}` once the app has finished bootstrap and is not shutting down; 503 `{"status":"error"}` after `SIGTERM` (so the endpoint drops out before the process stops). Decision **D-214-1** (pending, recommendation A): until EOB-217 adds the `database` check, readiness does not depend on Postgres. This matches the `Health` schema (`checks` optional), and the contract text "200 when the database answers" becomes true with EOB-217. No content route exists, so a ready pod without a database serves nothing that could be wrong.
+- `/readyz` in this story: 200 `{"status":"ok","checks":{}}` once the app has finished bootstrap and is not shutting down; 503 `{"status":"error"}` after `SIGTERM` (so the endpoint drops out before the process stops). Decision **D-214-1 = A** (decided 2026-11-29): until EOB-217 adds the `database` check, readiness does not depend on Postgres. This matches the `Health` schema (`checks` optional), and the contract text "200 when the database answers" becomes true with EOB-217. No content route exists, so a ready pod without a database serves nothing that could be wrong.
 - Both version-neutral, both behind the read-only middleware (POST `/healthz` -> 405).
 
 ### T6. Server limits and shutdown (SR-API-3)
@@ -55,11 +57,11 @@ One global exception filter and one problem builder shared with the raw middlewa
 ### T7. Observability (observability-standards, NFR section 5, SR-OBS-1/2)
 - OTel Node SDK started from a `--import ./dist/observability/otel.js` preload: `@opentelemetry/sdk-node`, `@opentelemetry/api`, OTLP gRPC trace and metric exporters, and only `@opentelemetry/instrumentation-http`, `-express`, `-nestjs-core` (`-pg` joins with EOB-217). Not `auto-instrumentations-node` (large tree, image budget NFR-C7 250 MB). `OTEL_SERVICE_NAME=portfolio-api`, `deployment.environment` from env; in CI `OTEL_SDK_DISABLED=true`.
 - Metrics: `http.server.request.duration` per route and status, so 400 and 405 rates are visible; the alert `PortfolioApiProbed` (any 405 in 10 min) is added in `oci-infra`.
-- Logs: one JSON line per event to stdout with `level`, `service`, `requestId`, `trace_id`, `span_id`; one access line per request with method, route template (or `unmatched`), status, duration. No IP, no user agent, no headers, no query string (SR-OBS-1). Implementation: Nest's built-in `ConsoleLogger` in JSON mode wrapped to add the trace fields (decision **D-214-3**, recommendation A, no new library).
+- Logs: one JSON line per event to stdout with `level`, `service`, `requestId`, `trace_id`, `span_id`; one access line per request with method, route template (or `unmatched`), status, duration. No IP, no user agent, no headers, no query string (SR-OBS-1). Implementation: Nest's built-in `ConsoleLogger` in JSON mode wrapped to add the trace fields (decision **D-214-3 = A**, decided 2026-11-29, no new library).
 
 ### T8. Tests (ADR 0006, NFR-M1/M2)
 - Vitest + `unplugin-swc`; integration tests build the app with `@nestjs/testing`, call `configureApp()`, listen on port 0 and use Node `fetch` (raw `http.request` for `CONNECT` and for a body on `GET`).
-- Contract validation: a helper loads `docs/api/openapi.yaml` and validates status, headers and body of every response against the operation or component (`MethodNotAllowed`, `NotFound`, `UnsupportedApiVersion`, `Health`), with `additionalProperties: false` already in the schemas. Needs dev-only libraries, decision **D-214-4** (recommendation A: `ajv` + `ajv-formats` + `yaml`), also reused by the Playwright `api` suite.
+- Contract validation: a helper loads `docs/api/openapi.yaml` and validates status, headers and body of every response against the operation or component (`MethodNotAllowed`, `NotFound`, `UnsupportedApiVersion`, `Health`), with `additionalProperties: false` already in the schemas. Needs dev-only libraries, decision **D-214-4 = A** (decided 2026-11-29: `ajv` + `ajv-formats` + `yaml`, dev dependencies only), also reused by the Playwright `api` suite.
 - 405 matrix: methods `POST PUT PATCH DELETE TRACE CONNECT PROPFIND` x paths `/healthz /readyz /hero /tech-stack /career /projects /story-passages /unknown /` plus `GET` with `X-HTTP-Method-Override: DELETE` and `POST` with `_method=GET`.
 - No Postgres is needed in this story; the existing `api-integration` job keeps its service container for EOB-221.
 - Coverage >= 75 % for `apps/api` (NFR-M1).
@@ -109,12 +111,14 @@ No LB listener, DNS record, block volume, Object Storage requests or paid servic
 
 Release order after the story and feature PRs merge (no checkboxes in tasks.md): owner prerequisites (GHCR visibility, required checks) -> Cybersec gate -> feature merge into `main` (production gate) pushes the API image and bumps its digest (no workload uses it yet) -> EOB-208 AppProject/Application (infra gate) -> EOB-228 API manifests (infra gate) -> production smoke (SR-NET-4, API checks) -> 30-minute alert watch. Rollback: `git revert` of the EOB-228 merge removes the API; the web is unaffected because it does not call the API yet.
 
-## Decisions pending (owner)
+## Decisions recorded (owner, 2026-11-29)
 
-- **D-214-1 `/readyz` before the database exists.** A: readiness = bootstrap finished and not shutting down, database check added by EOB-217 (recommended). B: do not deploy the API to production until EOB-221 (moves EOB-228/264/274 out of this story; FR-8 is not verified in production until then). C: add a database connectivity check now (pulls the pool, secret and ro role from EOB-217/206/227 into this story).
-- **D-214-2 `OPTIONS` and unknown methods (contract clarification).** A: `OPTIONS` on any path -> `204` with `Allow: GET, HEAD, OPTIONS`, no CORS headers; `CONNECT`/`TRACE` -> 405; tokens Node cannot parse -> 400 from Node, documented (recommended). B: Express default for `OPTIONS` (200 text body with per-route `Allow`, 404 on unknown paths; inconsistent with SR-API-1's single `Allow`). C: treat `OPTIONS` as 405 too (contradicts the accepted contract and ADR 0008).
-- **D-214-3 Logger.** A: Nest built-in `ConsoleLogger` in JSON mode plus trace fields (recommended, no new library). B: `nestjs-pino` + `pino` (faster, richer redaction; two new runtime libraries). C: plain `console.log` JSON (loses Nest log context).
-- **D-214-4 Contract validation libraries (dev only).** A: `ajv` + `ajv-formats` + `yaml` (recommended; small, widely used, also used by the Playwright suite). B: an OpenAPI-specific validator (e.g. `openapi-response-validator`; less maintained, larger). C: hand-written assertions (no library; weaker NFR-M2).
+| ID | Decision | Chosen | Rejected |
+|---|---|---|---|
+| D-214-1 | `/readyz` before the database check exists | A: ready once bootstrap finished and not shutting down; database check added by EOB-217 | B: keep the API out of production until EOB-221 (FR-8 unverified in production); C: DB check now (pulls EOB-217/206/227 scope into this story) |
+| D-214-2 | `OPTIONS` and non-read methods (contract clarification) | A: `OPTIONS` any path -> 204 + `Allow: GET, HEAD, OPTIONS`, no CORS headers; `CONNECT`/`TRACE` -> 405; tokens Node cannot parse -> 400 from Node. Contract updated (commit 901dc5c) | B: Express default `OPTIONS` (per-route `Allow`, 404 on unknown paths); C: `OPTIONS` -> 405 (contradicts contract and ADR 0008) |
+| D-214-3 | Logger | A: Nest built-in `ConsoleLogger` JSON mode plus trace fields, no new library | B: `nestjs-pino` + `pino` (two new runtime libraries); C: plain `console.log` JSON |
+| D-214-4 | Contract validation libraries | A: `ajv` + `ajv-formats` + `yaml`, dev only | B: OpenAPI-specific validator (less maintained, larger); C: hand-written assertions (weaker NFR-M2) |
 
 ## Open Questions
 
