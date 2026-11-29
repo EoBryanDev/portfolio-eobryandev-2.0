@@ -1,0 +1,101 @@
+# Ephemeral environment for PR validation (EOB-213). Mirrors the production pod:
+# non-root 1001, read-only root fs, tmpfs /tmp, writable volume over .next/cache.
+#
+# Parameters (env vars, all optional):
+#   WEB_IMAGE       PR image, loaded locally by ephemeral.yml. Default: portfolio-web:pr
+#   BASELINE_IMAGE  current production image, pinned by digest. Default below is the
+#                   index digest of tag 34abed4 from oci-infra
+#                   k8s/apps/apps/portfolio/kustomization.yaml (newTag). ephemeral.yml
+#                   resolves the current newTag at run time and overrides this default;
+#                   bump this digest when production moves (local runs use it as is).
+#                   Pass BASELINE_IMAGE explicitly to override.
+#   WEB_PORT / BASELINE_PORT  host ports. Defaults 3000 / 3001.
+name: portfolio-ephemeral
+
+x-web-common: &web-common
+  user: "1001:1001"
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  environment: &web-env
+    NODE_ENV: production
+    PORT: "3000"
+    HOSTNAME: 0.0.0.0
+    CONTENT_REVALIDATE_SECONDS: "0"
+  restart: "no"
+
+services:
+  web:
+    <<: *web-common
+    image: ${WEB_IMAGE:-portfolio-web:pr}
+    pull_policy: never
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - web-next-cache:/app/apps/web/.next/cache
+    healthcheck:
+      # distroless: no shell/curl, use the node binary
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
+    # depends_on:            # extension points (EOB-195 API / Postgres)
+    #   api: { condition: service_healthy }
+
+  web-baseline:
+    <<: *web-common
+    image: ${BASELINE_IMAGE:-ghcr.io/eobryandev/portfolio-web@sha256:1957197e99c0b82e9d13c899d8c982229307b6d9c70cdbc180946641b29233d7}
+    ports:
+      - "${BASELINE_PORT:-3001}:3000"
+    volumes:
+      - baseline-next-cache:/app/.next/cache
+    healthcheck:
+      # The production image predates /readyz; production probes use "/" as well.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
+
+  # --- Extension points (not active; enable when apps/api lands) ---------------
+  # postgres:
+  #   image: postgres:17
+  #   environment:
+  #     POSTGRES_PASSWORD: ephemeral-only-not-a-secret
+  #     POSTGRES_DB: portfolio
+  #   tmpfs: [/var/lib/postgresql/data]
+  #   healthcheck:
+  #     test: [CMD-SHELL, "pg_isready -U postgres -d portfolio"]
+  #     interval: 3s
+  #     retries: 20
+  #
+  # migrator:
+  #   image: ${API_IMAGE:-portfolio-api:pr}
+  #   command: [migrate]
+  #   depends_on:
+  #     postgres: { condition: service_healthy }
+  #   restart: "no"
+  #
+  # api:
+  #   image: ${API_IMAGE:-portfolio-api:pr}
+  #   depends_on:
+  #     migrator: { condition: service_completed_successfully }
+  #   healthcheck:
+  #     test: [CMD, /nodejs/bin/node, -e, "fetch('http://127.0.0.1:4000/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+volumes:
+  web-next-cache:
+  baseline-next-cache:

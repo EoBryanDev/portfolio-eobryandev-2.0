@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "ignoreUnknown": false
+    "ignoreUnknown": false,
+    "includes": [
+      "**",
+      "!**/.next",
+      "!**/.turbo",
+      "!**/coverage",
+      "!tests/e2e/test-results",
+      "!tests/e2e/playwright-report"
+    ]
   },
   "css": {
     "parser": {
