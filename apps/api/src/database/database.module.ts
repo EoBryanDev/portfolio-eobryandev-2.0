@@ -61,6 +61,8 @@ export class DatabaseModule {
   static forReadOnly(): DynamicModule {
     return {
       module: DatabaseModule,
+      // D-230-3: one pool for the whole app; content modules inject KYSELY_RO without importing this module.
+      global: true,
       providers: [
         {
           provide: KYSELY_RO,
