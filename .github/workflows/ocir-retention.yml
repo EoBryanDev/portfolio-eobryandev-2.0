@@ -1,0 +1,223 @@
+name: OCIR retention (prune old images, keep deployed digests)
+
+# ADR 0014 decision 7 (EOB-331). Weekly plus manual. For each OCIR repo (portfolio-web, portfolio-api,
+# portfolio-api-migrator) it KEEPS: the 10 newest images (by time created), the digest deployed in the
+# oci-infra kustomization, and the previous deployed digest (prior distinct digest in the file history).
+# Everything else is a deletion candidate. There is NO "not pulled in X days" rule. Tags are mutable and
+# deploys are by digest, so the keep-set is computed on digests; an untagged orphan is a candidate
+# only when it is not in the keep-set.
+#
+# Fail closed (no delete for that repo, job fails with ::error::): deployed digest unreadable or absent
+# in the registry, previous-digest history unreadable, or an empty keep-set for a repo that has images.
+# A repo with ZERO images in OCIR (portfolio-api / portfolio-api-migrator before their first push and deploy,
+# EOB-228 / EOB-265) is SKIPPED with a notice in the summary (not an error).
+#
+# DRY RUN: dispatch input `dry_run` (default true). Scheduled runs are dry until the repo variable
+# OCIR_RETENTION_ENFORCE=true exists. Owner flow: let the first two scheduled runs (or two manual
+# dispatches) finish, read the job summary of each, then set the variable (Settings > Secrets and variables
+# > Actions > Variables) to enforce. To enforce once manually: dispatch with dry_run=false. In dry run NO
+# delete command is executed.
+#
+# Prerequisites (owner): vars OCIR_NAMESPACE; secrets OCI_CLI_USER (user OCID of github-cicd-user),
+# OCI_CLI_TENANCY (tenancy OCID), OCI_CLI_FINGERPRINT, OCI_CLI_KEY_CONTENT (PEM private key of the API key).
+# Region is fixed to us-phoenix-1.
+
+on:
+  schedule:
+    - cron: '17 4 * * 0' # Sunday 04:17 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run (no delete command is executed). Set false only after reading the dry-run summaries.
+        type: boolean
+        required: false
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: ocir-retention
+  cancel-in-progress: false
+
+env:
+  # ghcr.io/oracle/oci-cli (multi-arch index), pinned by digest.
+  OCI_CLI_IMAGE: ghcr.io/oracle/oci-cli@sha256:8e1b4831170a37b89921da4094d242c7b74b8bd82e7c46ea340d7a09eab310a0
+  KEEP_NEWEST: '10'
+  INFRA_REPO: EoBryanDev/oci-infra
+  WEB_KUSTOMIZATION: k8s/apps/apps/portfolio/kustomization.yaml
+  API_KUSTOMIZATION: k8s/apps/apps/portfolio-api/kustomization.yaml
+
+jobs:
+  retention:
+    # schedule runs on the default branch; workflow_dispatch can target any branch, only main may delete.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Require OCI configuration (fail loudly before any CLI call)
+        env:
+          OCIR_NAMESPACE: ${{ vars.OCIR_NAMESPACE }}
+          OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+          OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+          OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+          OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+        run: |
+          set +x
+          missing=""
+          [ -n "$OCIR_NAMESPACE" ] || missing="$missing vars.OCIR_NAMESPACE"
+          [ -n "$OCI_CLI_USER" ] || missing="$missing secrets.OCI_CLI_USER"
+          [ -n "$OCI_CLI_TENANCY" ] || missing="$missing secrets.OCI_CLI_TENANCY"
+          [ -n "$OCI_CLI_FINGERPRINT" ] || missing="$missing secrets.OCI_CLI_FINGERPRINT"
+          [ -n "$OCI_CLI_KEY_CONTENT" ] || missing="$missing secrets.OCI_CLI_KEY_CONTENT"
+          if [ -n "$missing" ]; then
+            echo "::error::OCIR retention not configured, missing:$missing (see ADR 0014 decision 7)"
+            exit 1
+          fi
+
+      - name: Checkout (selection script only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Decide the mode
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          ENFORCE_VAR: ${{ vars.OCIR_RETENTION_ENFORCE }}
+        run: |
+          dry=true
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [ "$INPUT_DRY_RUN" = "false" ] && dry=false
+          else
+            [ "$ENFORCE_VAR" = "true" ] && dry=false
+          fi
+          echo "dry=$dry" >> "$GITHUB_OUTPUT"
+          echo "event=$EVENT dry_run=$dry"
+
+      - name: Pull the pinned OCI CLI image
+        run: docker pull "$OCI_CLI_IMAGE"
+
+      - name: Select and prune per repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY: ${{ steps.mode.outputs.dry }}
+          OCIR_NAMESPACE: ${{ vars.OCIR_NAMESPACE }}
+          OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+          OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+          OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+          OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+          OCI_CLI_REGION: us-phoenix-1
+          OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+        run: |
+          set +x
+          set -uo pipefail
+          work="$RUNNER_TEMP/retention"; mkdir -p "$work"
+          sel=".github/scripts/ocir-retention-select.py"
+          api="https://api.github.com/repos/$INFRA_REPO"
+          fail=0
+
+          oci() {
+            docker run --rm -e OCI_CLI_USER -e OCI_CLI_TENANCY -e OCI_CLI_FINGERPRINT -e OCI_CLI_KEY_CONTENT \
+              -e OCI_CLI_REGION -e OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING --entrypoint oci "$OCI_CLI_IMAGE" "$@"
+          }
+          gh_raw() { # $1 = path, $2 = optional ref
+            curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.raw' \
+              "$api/contents/$1${2:+?ref=$2}"
+          }
+
+          {
+            echo "## OCIR retention"
+            echo
+            echo "Mode: **$([ "$DRY" = true ] && echo 'DRY RUN (no delete executed)' || echo 'ENFORCE (deleting)')**, keep the $KEEP_NEWEST newest + deployed + previous digest. Namespace: \`$OCIR_NAMESPACE\`, region us-phoenix-1."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for repo in portfolio-web portfolio-api portfolio-api-migrator; do
+            echo "::group::$repo"
+            case "$repo" in portfolio-web) kpath="$WEB_KUSTOMIZATION" ;; *) kpath="$API_KUSTOMIZATION" ;; esac
+            echo "" >> "$GITHUB_STEP_SUMMARY"; echo "### $repo" >> "$GITHUB_STEP_SUMMARY"
+
+            # 0. list the registry first: zero images means nothing to prune (never deployed yet): skip, not an error
+            if ! oci artifacts container image list --compartment-id "$OCI_CLI_TENANCY" --repository-name "$repo" --all \
+                > "$work/$repo.images.json"; then
+              echo "::error::$repo: OCI image list failed; nothing deleted for this repo"; fail=1
+              echo "ABORTED: OCI list failed." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+            [ -s "$work/$repo.images.json" ] || echo '{"data":{"items":[]}}' > "$work/$repo.images.json"
+
+            if [ "$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["data"]["items"]) if isinstance(d,dict) and "items" in d.get("data",{}) else len(d))' "$work/$repo.images.json")" = 0 ]; then
+              echo "::notice::$repo: no images in OCIR, skipped"
+              echo "SKIPPED: no images in OCIR yet (nothing to prune)." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+
+            # 1. deployed digest (the repo HAS images here: any failure below aborts without deleting) (current file on the default branch of the infra repo)
+            if ! gh_raw "$kpath" > "$work/$repo.cur.yaml"; then
+              echo "::error::$repo: cannot read $kpath from $INFRA_REPO; nothing deleted for this repo"; fail=1
+              echo "ABORTED: infra kustomization unreadable." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+            if ! deployed="$(python3 -I "$sel" digest "$repo" "$work/$repo.cur.yaml")"; then
+              echo "::error::$repo: no deployed digest in $kpath while the registry has images; nothing deleted for this repo"; fail=1
+              echo "ABORTED: no deployed digest in the infra kustomization." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+
+            # 2. previous digest: newest earlier commit of the file whose digest differs. A failed API read aborts.
+            if ! curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                "$api/commits?path=$kpath&per_page=20" -o "$work/commits.json"; then
+              echo "::error::$repo: cannot read the commit history of $kpath; nothing deleted for this repo"; fail=1
+              echo "ABORTED: commit history unreadable." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+            previous=""; hist_ok=1
+            for sha in $(python3 -I -c 'import json,sys; print(*[c["sha"] for c in json.load(open(sys.argv[1]))][1:])' "$work/commits.json"); do
+              if ! gh_raw "$kpath" "$sha" > "$work/$repo.old.yaml"; then hist_ok=0; break; fi
+              d="$(python3 -I "$sel" digest "$repo" "$work/$repo.old.yaml" 2>/dev/null || true)"
+              if [ -n "$d" ] && [ "$d" != "$deployed" ]; then previous="$d"; break; fi
+            done
+            if [ "$hist_ok" = 0 ]; then
+              echo "::error::$repo: cannot read a historical version of $kpath; nothing deleted for this repo"; fail=1
+              echo "ABORTED: history file read failed." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+            echo "deployed=$deployed previous=${previous:-none}"
+
+            # 4. selection (fails closed with exit 4)
+            if ! python3 -I "$sel" select "$work/$repo.images.json" "$KEEP_NEWEST" "$deployed" "$previous" > "$work/$repo.plan.json"; then
+              echo "::error::$repo: keep-set selection failed closed; nothing deleted for this repo"; fail=1
+              echo "ABORTED: selection failed closed." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+            total="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["data"]["items"]) if isinstance(d,dict) and "items" in d.get("data",{}) else len(d))' "$work/$repo.images.json")"
+            in_reg="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["deployed_in_registry"])' "$work/$repo.plan.json")"
+            if [ "$total" -gt 0 ] && [ "$in_reg" != True ]; then
+              echo "::error::$repo: deployed digest $deployed is not in the registry listing (wrong repo or registry?); nothing deleted"; fail=1
+              echo "ABORTED: deployed digest not found in OCIR." >> "$GITHUB_STEP_SUMMARY"; echo "::endgroup::"; continue
+            fi
+
+            python3 -I - "$work/$repo.plan.json" "$deployed" "${previous:-none}" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          p = json.load(open(sys.argv[1]))
+          print("Deployed `%s`, previous `%s`" % (sys.argv[2], sys.argv[3]))
+          print("\nKeep (%d digests):\n" % len(p["keep"]))
+          for k in p["keep"]:
+              print("- `%s` [%s] tags: %s" % (k["digest"], k["reason"], ", ".join(k["tags"]) or "untagged"))
+          print("\nDelete candidates (%d images):\n" % len(p["delete"]))
+          for d in p["delete"]:
+              print("- `%s` digest `%s` tag `%s` created %s" % (d["id"], d["digest"], d["tag"] or "untagged", d["time-created"]))
+          PY
+            python3 -I -c 'import json,sys; [print("candidate", d["id"], d["digest"], d["tag"] or "untagged") for d in json.load(open(sys.argv[1]))["delete"]]' "$work/$repo.plan.json"
+
+            # 5. delete (never in dry run)
+            if [ "$DRY" = true ]; then
+              echo "dry run: no delete executed"
+            else
+              for id in $(python3 -I -c 'import json,sys; print(*[d["id"] for d in json.load(open(sys.argv[1]))["delete"]])' "$work/$repo.plan.json"); do
+                if oci artifacts container image delete --image-id "$id" --force; then
+                  echo "deleted $id"
+                else
+                  echo "::error::$repo: delete failed for $id (policy lacks image delete?)"; fail=1
+                fi
+              done
+            fi
+            echo "::endgroup::"
+          done
+          exit "$fail"

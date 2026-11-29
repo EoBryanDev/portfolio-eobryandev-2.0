@@ -1,0 +1,213 @@
+name: API image (reusable)
+
+# Builds apps/api/Dockerfile (target runtime) for linux/arm64, scans it and (only when asked)
+# pushes ${OCIR_REGISTRY}/${OCIR_NAMESPACE}/portfolio-api:<short sha> to the PRIVATE OCIR (ADR 0014).
+# No :latest tag is ever produced; deploys reference the digest output.
+# No job here has packages: write. OCIR credentials are secrets passed explicitly by the
+# caller (never `secrets: inherit`) and are read only by the `push` job. PR callers pass
+# push: false and no secrets.
+
+on:
+  workflow_call:
+    inputs:
+      push:
+        description: Push the scanned image to OCIR (tag is the short git SHA); needs the OCIR secrets
+        type: boolean
+        required: false
+        default: false
+      image-name:
+        description: Image name under OCIR_REGISTRY/OCIR_NAMESPACE
+        type: string
+        required: false
+        default: portfolio-api
+    secrets:
+      OCIR_USERNAME:
+        description: OCIR user (namespace/user); required only when push is true
+        required: false
+      OCIR_PASSWORD:
+        description: OCIR auth token; required only when push is true
+        required: false
+    outputs:
+      digest:
+        description: Image digest (sha256:...) when pushed
+        value: ${{ jobs.push.outputs.digest }}
+      tag:
+        description: Short SHA tag
+        value: ${{ jobs.build-scan.outputs.tag }}
+
+permissions:
+  contents: read
+
+env:
+  # aquasec/trivy 0.76.2, pinned by digest (design D4: digest-pinned container instead of an action).
+  TRIVY_IMAGE: docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  DOCKERFILE: apps/api/Dockerfile
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  build-scan:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compute tag
+        id: meta
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (linux/arm64, no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          platforms: linux/arm64
+          push: false
+          target: runtime
+          tags: local/${{ inputs.image-name }}:${{ steps.meta.outputs.tag }}
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trivy image scan, full report (informational, includes unfixed)
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY_IMAGE" image \
+            --input /work/image.tar --severity HIGH,CRITICAL \
+            --format json --output /work/reports/trivy-image-full.json --exit-code 0
+
+      - name: Trivy image scan (fail on fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY_IMAGE" image \
+            --input /work/image.tar --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --format table --output /work/reports/trivy-image-gate.txt \
+            || { cat "$RUNNER_TEMP/reports/trivy-image-gate.txt"; exit 1; }
+          cat "$RUNNER_TEMP/reports/trivy-image-gate.txt"
+
+      - name: Trivy config scan of the Dockerfile (SR-CI-6)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE/apps/api:/src:ro" "$TRIVY_IMAGE" config \
+            --severity HIGH,CRITICAL --exit-code 1 /src
+
+      - name: CycloneDX SBOM
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY_IMAGE" image \
+            --input /work/image.tar --format cyclonedx \
+            --output /work/reports/sbom.cdx.json --exit-code 0
+
+      - name: Check image runtime (no pkg managers or shell, uid 1001, Node 24, size)
+        run: |
+          cid="$(docker load -i "$RUNNER_TEMP/image.tar" | sed -n 's/^Loaded image: //p' | head -n1)"
+          test -n "$cid"
+          cname="$(docker create "$cid")"
+          docker export "$cname" | tar -t > "$RUNNER_TEMP/reports/image-files.txt"
+          docker rm "$cname" > /dev/null
+          if grep -En '(^|/)(npm|npx|corepack|yarn|yarnpkg)$|(^|/)lib/node_modules/(npm|corepack|yarn)(/|$)|(^|/)opt/yarn' "$RUNNER_TEMP/reports/image-files.txt"; then
+            echo "::error::npm, corepack or yarn found in the image"
+            exit 1
+          fi
+          if grep -En '(^|/)(s?bin)/(sh|bash|dash|ash|zsh|ksh|csh|tcsh|fish|busybox)$' "$RUNNER_TEMP/reports/image-files.txt"; then
+            echo "::error::a shell (sh/bash/dash/busybox...) is present in the runner image"
+            exit 1
+          fi
+          user="$(docker image inspect --format '{{.Config.User}}' "$cid")"
+          if [ "$user" != "1001:1001" ] && [ "$user" != "1001" ]; then
+            echo "::error::image Config.User is '$user', expected uid 1001"
+            exit 1
+          fi
+          # distroless entrypoint is node itself, so no shell is needed to ask its version
+          nodev="$(docker run --rm --entrypoint /nodejs/bin/node "$cid" --version)"
+          case "$nodev" in
+            v24.*) ;;
+            *) echo "::error::Node version in the image is '$nodev', expected major 24"; exit 1 ;;
+          esac
+          size="$(docker image inspect --format '{{.Size}}' "$cid")"
+          max=$((250 * 1000 * 1000))
+          if [ "$size" -gt "$max" ]; then
+            echo "::error::image size $size bytes exceeds 250 MB ($max bytes)"
+            exit 1
+          fi
+          echo "runtime checks passed: user=$user node=$nodev size=$size bytes"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-image-reports
+          path: ${{ runner.temp }}/reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload image for push
+        if: inputs.push
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-image-tar
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+
+
+  push:
+    # Only job that reads OCIR secrets. Pushes the exact image that was scanned.
+    if: inputs.push
+    needs: build-scan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Require OCIR configuration (fail loudly, never skip silently)
+        env:
+          OCIR_REGISTRY: ${{ vars.OCIR_REGISTRY }}
+          OCIR_NAMESPACE: ${{ vars.OCIR_NAMESPACE }}
+          OCIR_USERNAME: ${{ secrets.OCIR_USERNAME }}
+          OCIR_PASSWORD: ${{ secrets.OCIR_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$OCIR_REGISTRY" ] || missing="$missing vars.OCIR_REGISTRY"
+          [ -n "$OCIR_NAMESPACE" ] || missing="$missing vars.OCIR_NAMESPACE"
+          [ -n "$OCIR_USERNAME" ] || missing="$missing secrets.OCIR_USERNAME"
+          [ -n "$OCIR_PASSWORD" ] || missing="$missing secrets.OCIR_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::OCIR push requested but not configured, missing:$missing (see ADR 0014 owner steps)"
+            exit 1
+          fi
+
+      - name: Download image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-image-tar
+          path: ${{ runner.temp }}
+
+      - name: Log in to OCIR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ vars.OCIR_REGISTRY }}
+          username: ${{ secrets.OCIR_USERNAME }}
+          password: ${{ secrets.OCIR_PASSWORD }}
+
+      - name: Push :<short sha> (no :latest)
+        id: push
+        env:
+          IMAGE: ${{ vars.OCIR_REGISTRY }}/${{ vars.OCIR_NAMESPACE }}/${{ inputs.image-name }}
+          TAG: ${{ needs.build-scan.outputs.tag }}
+          LOCAL: local/${{ inputs.image-name }}
+        run: |
+          docker load -i "$RUNNER_TEMP/image.tar"
+          docker tag "$LOCAL:$TAG" "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
+          digest="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$TAG" | grep "^$IMAGE@" | head -n1 | cut -d@ -f2)"
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "pushed $IMAGE:$TAG@$digest"
