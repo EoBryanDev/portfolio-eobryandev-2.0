@@ -75,3 +75,6 @@ Você vai reaproveitar os dois usuários OCIR que já existem no synit: `github-
 - The shared auth token and the cleanup API key must be rotated (90 days, like `INFRA_PAT`); rotating the token means updating every project that uses it. They are no longer GitHub's built-in `GITHUB_TOKEN`.
 - Threat model: AS-8 (images in GHCR), TB8 (GHCR push), T-C3 (mutable tags, digest-only deploy) and a new asset (the `ocir-pull` Secret, read-only `k8s-pull-user`) need a Cybersec update. The push token is outside the cluster (SR-REG-3), and rotation is covered by SR-REG-5.
 - The ephemeral visual baseline is a rebuild, not the pulled production image.
+
+## Amendment 2026-11-29 (owner decision, story EOB-221, D-221-3)
+The migrator runs from the `portfolio-api` image with another entrypoint (`dist/database/migrator/main.js`), same digest as the API. The OCIR repository `portfolio-api-migrator` stays **reserved and unused** (no pushes, no retention entry); it is kept so a separate image can return without a Terraform change. OCIR growth is therefore two images per commit (web, api), not three.
