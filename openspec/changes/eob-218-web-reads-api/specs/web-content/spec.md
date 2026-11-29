@@ -94,6 +94,16 @@ The Hero portrait and project images SHALL be rendered with `next/image` from th
 - **WHEN** the Projects section renders
 - **THEN** the card shows the "Sem imagem" box with the same dimensions
 
+#### Scenario: Project media box is 16:9
+- **GIVEN** any project card, with or without an image
+- **WHEN** the Projects section renders at 360, 768, 1280 and 1920 px
+- **THEN** the media area has a 16:9 aspect ratio
+
+#### Scenario: Image outside the bucket prefix in the API body
+- **GIVEN** `/projects` returns an image whose `url` does not start with `ASSETS_BASE_URL`
+- **WHEN** the response is parsed
+- **THEN** that image is treated as `null` and the card shows the "Sem imagem" box
+
 ### Requirement: The story section renders only with passages and its flag
 The story section SHALL render only when `FEATURE_STORY_SECTION` is on, the flag `FEATURE_CONTENT_API` is on, and `/story-passages` returns at least one passage, placed after PersonaWords. Zero passages, an error or a flag off MUST render nothing (no pin spacer, no gap). Passages MUST be rendered in API order with one GSAP timeline and one ScrollTrigger as in the design notes.
 
@@ -108,12 +118,12 @@ The story section SHALL render only when `FEATURE_STORY_SECTION` is on, the flag
 - **THEN** the passages appear in `order` with one pinned scrub
 
 ### Requirement: The API-backed site looks identical to today
-With the flag on and the API serving the production seed, the rendered home page SHALL be visually identical to the current site (flag off) at 360, 768, 1280 and 1920 px, within the tolerance of the existing visual regression suite.
+With the flag on and the API serving the production seed, the rendered home page SHALL be visually identical to the current site (flag off) at 360, 768, 1280 and 1920 px, within the tolerance of the existing visual regression suite, except the project media area, which MUST become 16:9 (the one intentional visual change). Production has no project images yet, so that area still shows the "Sem imagem" box.
 
 #### Scenario: Parity against the baseline
 - **GIVEN** the ephemeral stack with the API seeded with the `production` profile, `web` with the flag on and `web-baseline` with the flag off
 - **WHEN** the visual suite compares each section at the four viewports
-- **THEN** every comparison passes
+- **THEN** every comparison passes with only the project media area masked
 
 ### Requirement: Web types are aligned with the OpenAPI contract
 `packages/api-types` SHALL export the v1 response types and runtime parsers for the five content schemas. A test MUST fail when a schema in `docs/api/openapi.yaml` adds, removes or renames a property, or changes `required`, without the same change in the package, and every parser MUST accept the contract fixtures that Ajv accepts and reject the mutated ones.

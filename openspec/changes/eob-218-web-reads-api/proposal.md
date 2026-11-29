@@ -34,6 +34,6 @@ None. `hero-3d`, `tech-stack`, `career-timeline`, `project-showcase` keep their 
 
 - Contract: consumer only; `openapi.yaml` unchanged.
 - Security: SR-WEB-2/3/4, SR-IMG-1..6 and T-W2/T-W7 apply; Cybersec reviews the content client, `next.config.ts` `images` and the retry control in the parallel review.
-- Observability: `content.fetch` span per section and `portfolio_web_section_fallback_total{section}` via `@opentelemetry/api`; the web OTel SDK bootstrap is not in scope (improvement card NEW-5).
-- Infra (oci-infra, infra gate, outside this change's checklist): web to API path and env (NEW-4), then the flag flip (Release).
+- Observability: `content.fetch` span per section and `portfolio_web_section_fallback_total{section}` via `@opentelemetry/api`; the web OTel SDK bootstrap is not in scope (improvement card EOB-346).
+- Infra (oci-infra, infra gate, outside this change's checklist): web to API path and env (EOB-344), then the flag flip (Release).
 - Depends on: PR #20 (eob-230) merged into `feat/EOB-195-platform-monorepo-api` before G2 starts; EOB-215 portrait upload before the flag is turned on in production.
