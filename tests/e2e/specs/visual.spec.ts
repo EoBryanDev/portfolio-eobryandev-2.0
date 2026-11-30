@@ -12,7 +12,7 @@ import { expect, type Page, test } from '@playwright/test';
  * Playwright HTML report (tests/e2e/playwright-report), which CI uploads as an artifact.
  *
  * Masked (hidden via CSS, identical in both runs): particle canvas, binary pattern and the infinite
- * hero marquee (time based). GSAP ignores prefers-reduced-motion, so animation is settled by scrolling
+ * hero marquee (time based) and the hero portrait image (different source asset, see HERO_PORTRAIT_MASK). GSAP ignores prefers-reduced-motion, so animation is settled by scrolling
  * each section to its bottom and waiting, not by reduced motion.
  *
  * Mobile (360): EOB-204 saw ~1px sub-pixel shifts and an unstable baseline-vs-baseline control.
@@ -38,8 +38,22 @@ const SECTIONS: Record<string, string> = {
   projects: '#projects',
   contact: '#contact',
 };
-const MASK_CSS =
-  'canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}';
+// EOB-343: only the project media area is neutralized in the projects section; production has no
+// project images yet, so everything else must stay pixel-identical (flag-on web vs flag-off
+// web-baseline). The owner approved the media box becoming 16:9 (`aspect-video`, ProjectImage)
+// instead of the old fixed `h-48 sm:h-56` box, so the two pages differ in height by design. The
+// media box is the first child of `.project-card` on BOTH pages (verified against
+// origin/main ProjectShowcase.tsx); it gets the same fixed height and its content is hidden
+// (image vs "Sem Imagem"/icon fallback), so card layout, text and spacing are still compared.
+const PROJECT_MEDIA_MASK =
+  '#projects .project-card>div:first-child{height:200px !important;aspect-ratio:auto !important}#projects .project-card>div:first-child>*{visibility:hidden !important}';
+// Hero portrait: baseline serves the static /hero-me.png (2268px PNG, optimizer without `sizes`); the
+// flag-on web serves the bucket asset (1600px WebP re-encoded by prepare-image, D-221-6) with `sizes`,
+// so the optimizer picks another width and lossy encode. The pixels legitimately differ (same box,
+// same aspect); hidden, not removed, so the layout is still compared.
+const HERO_PORTRAIT_MASK =
+  'img[alt="Mauricio Bryan"]{visibility:hidden !important}';
+const MASK_CSS = `canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}${PROJECT_MEDIA_MASK}${HERO_PORTRAIT_MASK}`;
 
 type Shots = Record<string, Buffer>;
 
@@ -159,7 +173,7 @@ for (const vp of VIEWPORTS) {
       let baseShots: Shots = {};
       let candShots: Shots = {};
 
-      test(`control: baseline vs baseline @${vp.name}`, async ({
+      test(`control: baseline vs baseline @${vp.name} @parity`, async ({
         browser,
         page,
       }, testInfo) => {
@@ -208,7 +222,7 @@ for (const vp of VIEWPORTS) {
       });
 
       for (const name of Object.keys(SECTIONS)) {
-        test(`${name} @${vp.name}: web vs web-baseline`, async ({
+        test(`${name} @${vp.name}: web vs web-baseline @parity`, async ({
           browser,
           page,
         }, testInfo) => {

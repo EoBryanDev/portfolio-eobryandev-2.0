@@ -70,6 +70,8 @@ jobs:
       - name: Turbo (affected packages)
         env:
           BASE_REF: ${{ github.base_ref }}
+          # Public bucket prefix (not a secret); the web build validates it (next.config remotePatterns).
+          ASSETS_BASE_URL: https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
         run: pnpm turbo run lint typecheck test build --filter="...[origin/${BASE_REF}]"
 
   sca:

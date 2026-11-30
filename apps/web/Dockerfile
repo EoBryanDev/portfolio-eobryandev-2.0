@@ -27,6 +27,10 @@ COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
+# Non-secret public bucket prefix (SR-IMG-1); the build fails if missing or not https://.
+ARG ASSETS_BASE_URL
+ENV ASSETS_BASE_URL=${ASSETS_BASE_URL}
+# ASSETS_BASE_URL is declared in turbo.json (build.env), so strict env mode keeps it.
 RUN pnpm turbo run build --filter=web \
   && mkdir -p apps/web/public /empty-cache \
   && chown 1001:1001 /empty-cache

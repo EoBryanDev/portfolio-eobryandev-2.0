@@ -9,6 +9,8 @@
 #                   with: docker buildx build -f apps/web/Dockerfile -t portfolio-web:baseline .
 #                   from a checkout of the production commit.
 #   WEB_PORT / BASELINE_PORT  host ports. Defaults 3000 / 3001.
+#   SEED_PROFILE    migrator seed: ci (default) or production (parity phase, D-218-9).
+#                   Re-run with: SEED_PROFILE=production docker compose run --rm migrator
 name: portfolio-ephemeral
 
 x-web-common: &web-common
@@ -36,6 +38,17 @@ services:
       - "${WEB_PORT:-3000}:3000"
     volumes:
       - web-next-cache:/app/apps/web/.next/cache
+    # Flag on, reads the API (EOB-262); web-baseline stays flag off (main image, no API).
+    environment:
+      <<: *web-env
+      FEATURE_CONTENT_API: "true"
+      FEATURE_STORY_SECTION: "true"
+      API_BASE_URL: http://api:3001
+      API_TIMEOUT_MS: "1500"
+      # Runtime config check (readContentEnv) fails without it and every section falls back (found by EOB-286 QA).
+      ASSETS_BASE_URL: https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
+    depends_on:
+      api: { condition: service_healthy }
     healthcheck:
       # distroless: no shell/curl, use the node binary
       test:
@@ -47,8 +60,6 @@ services:
       timeout: 3s
       retries: 24
       start_period: 5s
-    # depends_on:            # extension points (Postgres)
-    #   api: { condition: service_healthy }
 
   web-baseline:
     <<: *web-common
@@ -108,7 +119,7 @@ services:
     environment:
       NODE_ENV: production
       OTEL_SDK_DISABLED: "true"
-      SEED_PROFILE: ci
+      SEED_PROFILE: ${SEED_PROFILE:-ci}
       ASSETS_BASE_URL: https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
       DATABASE_URL: postgresql://eobryandev_portifolio_app:ephemeral-app-pw@postgres:5432/eobryandev-portifolio?sslmode=disable
     depends_on:
@@ -116,7 +127,7 @@ services:
     restart: "no"
 
   # API (EOB-214, ADR 0012): PR image, hardened like the production pod.
-  # Host port 3002 (3001 is the baseline web); the web does not depend on it yet.
+  # Host port 3002 (3001 is the baseline web); the flag-on web depends on it (EOB-262).
   api:
     image: ${API_IMAGE:-portfolio-api:pr}
     pull_policy: never

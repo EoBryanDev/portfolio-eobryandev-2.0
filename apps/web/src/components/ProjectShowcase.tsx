@@ -1,93 +1,38 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
+import type { IProjectsV1 } from '@portfolio/api-types';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ExternalLink, FolderGit2 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import type React from 'react';
 import { useRef } from 'react';
 import { FaGithub } from 'react-icons/fa';
+import { ProjectImage } from './ProjectImage';
+import { SectionUnavailable } from './section-state';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface IProjectItem {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly tags: readonly string[];
-  readonly githubUrl?: string;
-  readonly liveUrl?: string;
-  readonly isFeatured?: boolean;
-  readonly imageUrl?: string;
+interface IProjectShowcaseProps {
+  /** Structurally a TSectionResult<IProjectsV1>; no server-only import here. */
+  readonly content:
+    | { readonly status: 'ok'; readonly data: IProjectsV1 }
+    | { readonly status: 'unavailable' };
 }
 
-const PROJECT_ITEMS: readonly IProjectItem[] = [
-  {
-    id: 'project-synit',
-    title: 'Synit e-commerce',
-    description:
-      'E-commerce multi-tenant de alto desempenho com isolamento rigoroso de Row Level Security (RLS) no Postgres e Next.js server actions. Arquitetura personalizada de balanceamento de carga para imagens no Cloudflare R2.',
-    tags: [
-      'Next.js',
-      'TypeScript',
-      'PostgreSQL',
-      'Drizzle ORM',
-      'Cloudflare R2',
-      'Docker',
-      'Ansible',
-      'ArgoCD',
-      'Kubernetes',
-    ],
-    githubUrl: '',
-    liveUrl: 'https://synit-ecommerce.synit.space/',
-    isFeatured: true,
-  },
-  {
-    id: 'project-aesthetic',
-    title: 'CyberAesthetic Portfolio Engine',
-    description:
-      'Framework de portfólio ultra-otimizado atingindo mais de 90 no Lighthouse. Integra letreiros contínuos em loop, mecânicas customizadas de pin do GSAP e gerenciamento de estado de fundo ambiente.',
-    tags: ['React', 'GSAP', 'Tailwind CSS', 'Spline 3D'],
-    githubUrl: 'https://github.com/EoBryanDev/my-portfolio',
-    liveUrl: 'https://example.com/',
-    isFeatured: true,
-  },
-  {
-    id: 'project-health-check',
-    title: 'Health Check System',
-    description:
-      'Sistema de monitoramento de status de serviços na internet. Desenvolvido com Node.js (Express) no backend utilizando PostgreSQL para persistência e Redis para casos de uso. O frontend foi construído com Next.js, TypeScript e Tailwind CSS.',
-    tags: [
-      'Node.js',
-      'Next.js',
-      'PostgreSQL',
-      'Redis',
-      'TypeScript',
-      'Tailwind CSS',
-    ],
-    githubUrl: 'https://github.com/EoBryanDev/health-check-system',
-  },
-  {
-    id: 'project-workshop-devops',
-    title: 'Workshop DevOps - Infra Control Plane',
-    description:
-      'Ambiente de infraestrutura e control plane para o Workshop DevOps AWS. Utiliza um Node de Controle baseado em Docker provisionado via Ansible para garantir um espaço de trabalho consistente, isolado e de alta performance.',
-    tags: ['Ansible', 'Docker', 'AWS', 'Terraform', 'Kubernetes'],
-    githubUrl: 'https://github.com/EoBryanDev/workshop-devops-aws',
-  },
-  {
-    id: 'project-nlw-agents-web',
-    title: 'NLW AI Agents Web',
-    description:
-      'Interface web para interação com agentes inteligentes baseados em IA. Desenvolvido durante o evento NLW Agents, utilizando React, Vite e Tailwind CSS para proporcionar uma experiência de usuário responsiva e dinâmica.',
-    tags: ['React', 'TypeScript', 'Vite', 'Tailwind CSS', 'AI Agents'],
-    githubUrl: 'https://github.com/EoBryanDev/nlw-agents-web',
-  },
-];
+/** SR-WEB-2: only https:// links are rendered. */
+function isHttps(url: string | null): url is string {
+  return typeof url === 'string' && url.startsWith('https://');
+}
 
-export function ProjectShowcase(): React.JSX.Element {
+export function ProjectShowcase({
+  content,
+}: IProjectShowcaseProps): React.JSX.Element {
+  const projects =
+    content.status === 'ok'
+      ? [...content.data.projects].sort((x, y) => x.order - y.order)
+      : [];
   const containerRef = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -127,7 +72,7 @@ export function ProjectShowcase(): React.JSX.Element {
         );
       });
     },
-    { scope: containerRef, dependencies: [PROJECT_ITEMS.length] },
+    { scope: containerRef, dependencies: [projects.length] },
   );
 
   return (
@@ -159,85 +104,74 @@ export function ProjectShowcase(): React.JSX.Element {
           </Link>
         </div>
 
-        <div className="projects-grid grid grid-cols-1 md:grid-cols-2 gap-8">
-          {PROJECT_ITEMS.map((project) => (
-            <div
-              key={project.id}
-              className={`project-card flex flex-col h-full rounded-2xl border border-white/10 bg-white/3 backdrop-blur-md hover:border-primary/50 hover:shadow-[0_0_24px_rgba(49,140,231,0.1)] transition-all duration-300 group overflow-hidden ${
-                project.isFeatured ? 'md:col-span-1' : ''
-              }`}
-            >
-              {/* Media Header Area */}
-              <div className="w-full h-48 sm:h-56 bg-linear-to-br from-white/5 to-transparent border-b border-white/5 flex items-center justify-center relative overflow-hidden group-hover:from-white/10 transition-colors duration-300">
-                {project.imageUrl ? (
-                  <Image
-                    src={project.imageUrl}
-                    alt={project.title}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                  />
-                ) : (
-                  <span className="text-white/20 font-medium text-sm tracking-widest uppercase">
-                    Sem Imagem
-                  </span>
-                )}
-              </div>
+        {content.status === 'unavailable' ? (
+          <SectionUnavailable />
+        ) : (
+          <div className="projects-grid grid grid-cols-1 md:grid-cols-2 gap-8">
+            {projects.map((project) => (
+              <div
+                key={project.id}
+                className={`project-card flex flex-col h-full rounded-2xl border border-white/10 bg-white/3 backdrop-blur-md hover:border-primary/50 hover:shadow-[0_0_24px_rgba(49,140,231,0.1)] transition-all duration-300 group overflow-hidden ${
+                  project.isFeatured ? 'md:col-span-1' : ''
+                }`}
+              >
+                <ProjectImage image={project.image} title={project.title} />
 
-              {/* Card Content */}
-              <div className="flex flex-col p-8 flex-1">
-                <div className="flex items-center justify-between gap-4 mb-6">
-                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-primary group-hover:scale-110 transition-transform duration-300">
-                    <FolderGit2 className="w-6 h-6" />
+                {/* Card Content */}
+                <div className="flex flex-col p-8 flex-1">
+                  <div className="flex items-center justify-between gap-4 mb-6">
+                    <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-primary group-hover:scale-110 transition-transform duration-300">
+                      <FolderGit2 className="w-6 h-6" />
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {isHttps(project.githubUrl) && (
+                        <Link
+                          href={project.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-neutral-400 hover:text-primary transition-colors p-2 rounded-lg hover:bg-white/5"
+                          aria-label={`GitHub repository for ${project.title}`}
+                        >
+                          <FaGithub className="w-5 h-5" />
+                        </Link>
+                      )}
+                      {isHttps(project.liveUrl) && (
+                        <Link
+                          href={project.liveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-neutral-400 hover:text-primary transition-colors p-2 rounded-lg hover:bg-white/5"
+                          aria-label={`Live demo for ${project.title}`}
+                        >
+                          <ExternalLink className="w-5 h-5" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    {project.githubUrl && (
-                      <Link
-                        href={project.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-neutral-400 hover:text-primary transition-colors p-2 rounded-lg hover:bg-white/5"
-                        aria-label={`GitHub repository for ${project.title}`}
+
+                  <h3 className="text-2xl font-bold text-white mb-3 group-hover:text-primary transition-colors line-clamp-2">
+                    {project.title}
+                  </h3>
+
+                  <p className="text-sm text-neutral-400 mb-8 leading-relaxed line-clamp-4 flex-1">
+                    {project.description}
+                  </p>
+
+                  <div className="flex flex-wrap gap-2 pt-4 border-t border-white/5 mt-auto">
+                    {project.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="text-xs px-3 py-1 rounded-md bg-white/5 text-primary font-medium border border-primary/10"
                       >
-                        <FaGithub className="w-5 h-5" />
-                      </Link>
-                    )}
-                    {project.liveUrl && (
-                      <Link
-                        href={project.liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-neutral-400 hover:text-primary transition-colors p-2 rounded-lg hover:bg-white/5"
-                        aria-label={`Live demo for ${project.title}`}
-                      >
-                        <ExternalLink className="w-5 h-5" />
-                      </Link>
-                    )}
+                        {tag}
+                      </span>
+                    ))}
                   </div>
                 </div>
-
-                <h3 className="text-2xl font-bold text-white mb-3 group-hover:text-primary transition-colors line-clamp-2">
-                  {project.title}
-                </h3>
-
-                <p className="text-sm text-neutral-400 mb-8 leading-relaxed line-clamp-4 flex-1">
-                  {project.description}
-                </p>
-
-                <div className="flex flex-wrap gap-2 pt-4 border-t border-white/5 mt-auto">
-                  {project.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="text-xs px-3 py-1 rounded-md bg-white/5 text-primary font-medium border border-primary/10"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

@@ -52,6 +52,8 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-args: |
+            ASSETS_BASE_URL=https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
           platforms: linux/arm64
           load: true
           push: false
@@ -126,11 +128,23 @@ jobs:
       - name: Install Playwright browser
         run: pnpm --filter e2e exec playwright install --with-deps chromium
 
-      - name: Run E2E suite
+      # Phase 1: `ci` seed (API-driven values, fallback, story). Specs tagged @parity wait for phase 2.
+      - name: Run E2E suite (ci seed)
         env:
           WEB_URL: http://127.0.0.1:3000
           BASELINE_URL: http://127.0.0.1:3001
-        run: pnpm --filter e2e test:ephemeral
+        run: pnpm --filter e2e exec playwright test --project=ephemeral --grep-invert @parity
+
+      # Phase 2 (D-218-9): re-seed with the production profile (idempotent full replace) and compare
+      # flag-on `web` against flag-off `web-baseline`. CONTENT_REVALIDATE_SECONDS=0 so no cache hides it.
+      - name: Re-seed with the production profile
+        run: SEED_PROFILE=production docker compose run --rm migrator
+
+      - name: Run E2E parity phase (production seed)
+        env:
+          WEB_URL: http://127.0.0.1:3000
+          BASELINE_URL: http://127.0.0.1:3001
+        run: pnpm --filter e2e exec playwright test --project=ephemeral --grep @parity --pass-with-no-tests
 
       # EOB-318: request-only project against the API container (127.0.0.1:3002). No secrets.
       - name: Start API container and wait until healthy (postgres, migrator completed, then api)
