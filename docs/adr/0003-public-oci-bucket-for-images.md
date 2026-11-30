@@ -31,3 +31,9 @@ Images (hero portrait `public/hero-me.png`, 3.8 MB PNG; project images, none tod
 - Everything in the bucket is world-readable: only intended public assets go there (R6).
 - Recovery from defacement: restore the previous object version within the 30-day window (SR-BKT-7).
 - If a CDN hostname is ever introduced, only the seed URLs change.
+
+## Amendment 2026-11-29 (owner decision, story EOB-221, D-221-6)
+- The bucket is **`eobryandev`** (not `portfolio-assets`): one public-assets bucket for all the owner's personal projects, region `us-phoenix-1`, namespace `axidysriu3ae`. Each project writes only below its own prefix; this project uses **`portfolio-eobryandev-2.0/`** (the repository name). New projects add a prefix, never a new bucket. Terraform file `terraform/modules/oci/public-assets.tf`, output `public_assets_base_url`.
+- Keys: `portfolio-eobryandev-2.0/<kind>/<slug>.<hash8>.<ext>`. `ASSETS_BASE_URL` = `https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/`; the seed accepts only URLs with this exact prefix (replaces "`ASSETS_BASE_URL + portfolio/`").
+- `ObjectReadWithoutList` is bucket-wide, so every object in `eobryandev` is public: only public-by-design assets are stored there, never backups, state or private files (`pg-backups` and `terraform-state` stay private and separate). A prefix is not a security boundary; writers stay limited to the owner identity (SR-BKT-2) and SEC-002 is fixed first.
+- Always Free unchanged: < 1 MB for this project in the shared 20 GB pool (`pg-backups` about 4.5 GB).

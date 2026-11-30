@@ -1,12 +1,28 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
+import type { IHeroV1 } from '@portfolio/api-types';
 import gsap from 'gsap';
 import { MapPin } from 'lucide-react';
-import Image from 'next/image';
 import { useRef } from 'react';
+import { HeroPortrait } from './HeroPortrait';
+import { InlineUnavailable } from './section-state';
 
-export function Hero() {
+// Structural twin of TSectionResult<IHeroV1>: client files stay off the server content layer.
+type THeroContent =
+  | { readonly status: 'ok'; readonly data: IHeroV1 }
+  | { readonly status: 'unavailable' };
+
+interface IHeroProps {
+  readonly content: THeroContent;
+}
+
+export function Hero({ content }: IHeroProps) {
+  const data = content.status === 'ok' ? content.data : null;
+  const location = data?.location || null;
+  const role = data?.role || null;
+  const education = data?.education?.label || null;
+
   const container = useRef<HTMLElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
 
@@ -77,12 +93,22 @@ export function Hero() {
         {/* Location Badge */}
         <div className="flex items-center gap-3">
           <div className="relative flex h-3 w-3 items-center justify-center">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75"></span>
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span>
+            {location ? (
+              <>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span>
+              </>
+            ) : (
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-neutral-500"></span>
+            )}
           </div>
-          <span className="text-base md:text-lg font-medium tracking-wide text-neutral-400">
-            Itu, São Paulo, Brasil.
-          </span>
+          {location ? (
+            <span className="text-base md:text-lg font-medium tracking-wide text-neutral-400">
+              {location}
+            </span>
+          ) : (
+            <InlineUnavailable />
+          )}
         </div>
 
         {/* Title Overlay */}
@@ -91,31 +117,38 @@ export function Hero() {
             <span className="text-neutral-500 text-xl md:text-3xl align-top mr-2">
               #
             </span>
-            DESENVOLVEDOR
-            <br />
-            FULLSTACK
+            {role ? (
+              role.split(' ').map((word, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: static word list
+                <span key={i}>
+                  {i > 0 && <br />}
+                  {word}
+                </span>
+              ))
+            ) : (
+              <span className="block min-h-[1.8em] text-base font-normal normal-case tracking-normal">
+                <InlineUnavailable label="Cargo indisponível no momento" />
+              </span>
+            )}
           </div>
 
           {/* Subtitle / Education */}
           <div className="flex items-center gap-2 text-neutral-400 mt-2">
             <MapPin className="w-4 h-4 md:w-5 md:h-5 text-primary shrink-0" />
-            <span className="text-sm font-medium tracking-wide">
-              Engenharia de Software, Cruzeiro do Sul 2025
-            </span>
+            {education ? (
+              <span className="text-sm font-medium tracking-wide">
+                {education}
+              </span>
+            ) : (
+              <InlineUnavailable />
+            )}
           </div>
         </div>
       </div>
 
       {/* Central Portrait/Asset */}
       <div className="absolute inset-x-0 bottom-0 z-10 h-full flex items-end justify-center pointer-events-none">
-        <Image
-          src="/hero-me.png"
-          alt="Mauricio Bryan"
-          width={1000}
-          height={1000}
-          className="object-contain object-bottom h-[80svh] md:h-svh w-auto max-w-none md:max-w-full drop-shadow-2xl grayscale translate-x-4 md:translate-x-24 lg:translate-x-[20vw]"
-          priority
-        />
+        <HeroPortrait image={data?.portrait ?? null} />
       </div>
 
       {/* Marquee Text Overlay */}

@@ -1,0 +1,80 @@
+import type { ISeedCareerEntryRow } from '../../types';
+
+/** Transcribed 1:1 from apps/web/src/components/CareerTimeline.tsx (D-221-4). */
+export const PRODUCTION_CAREER_ENTRIES: readonly ISeedCareerEntryRow[] = [
+  {
+    slug: 'role-senior',
+    type: 'WORK',
+    title: 'Fullstack Developer',
+    organization: 'Senior Sistemas (Senior Mega)',
+    location: 'Itu, São Paulo',
+    period_label: 'Dez 2022 - Atualmente',
+    start_date: '2022-12-01',
+    end_date: null,
+    description:
+      'Desenvolvimento de integrações complexas entre sistemas de terceiros e o MEGA ERP (segmentos de manufatura, empresarial, construção, etc...). Atuação em equipe de serviços de software focada no cliente, prestando suporte técnico avançado e apoiando a revitalização de sistemas legados. Apoio técnico estratégico em iniciativas de DevOps e inovação, incluindo a estruturação e automação de servidores de publicação.',
+    highlights: [
+      'Integrações de Sistemas',
+      'MEGA ERP',
+      'PLSQL',
+      'DevOps & Inovação',
+      'Node.js / TS',
+      'Revitalização de Legados',
+    ],
+    is_primary: false,
+    field_of_study: null,
+    institution_short: null,
+    sort_order: 1,
+  },
+  {
+    slug: 'edu-eng',
+    type: 'EDUCATION',
+    title: 'Bacharelado em Engenharia de Software',
+    organization: 'Centro Universitário Nossa Senhora do Patrocínio (CEUNSP)',
+    location: 'Itu, São Paulo',
+    period_label: '2022 - 2025',
+    start_date: '2022-01-01',
+    end_date: '2025-12-01',
+    description:
+      'Formação transdisciplinar focada no ciclo de vida completo do software. Experiência prática em arquitetura de sistemas, metodologias ágeis, segurança da informação e governança de TI. Ênfase em engenharia de qualidade, automação (DevOps) e soluções escaláveis em nuvem.',
+    highlights: [
+      'Arquitetura de Sistemas',
+      'Engenharia de Qualidade',
+      'Segurança da Informação',
+      'DevOps & Nuvem',
+      'Metodologias Ágeis',
+      'Governança de TI',
+      'PLSQL / JAVA',
+    ],
+    // Hero label: "Engenharia de Software, Cruzeiro do Sul 2025" (owner decision, schema.md section 10)
+    is_primary: true,
+    field_of_study: 'Engenharia de Software',
+    institution_short: 'Cruzeiro do Sul',
+    sort_order: 2,
+  },
+  {
+    slug: 'edu-senai',
+    type: 'EDUCATION',
+    title: 'Técnico em Desenvolvimento Web Full Stack',
+    organization: 'Escola SENAI de Informática',
+    location: 'Itu, São Paulo',
+    period_label: '2020 - 2022',
+    start_date: '2020-01-01',
+    end_date: '2022-12-01',
+    description:
+      'Formação técnica intensiva focada no desenvolvimento de ponta a ponta. Experiência prática com estruturação de interfaces responsivas, modelagem de banco de dados, construção de APIs robustas, testes de software e implantação de sistemas.',
+    highlights: [
+      'Desenvolvimento Front-end',
+      'APIs RESTful',
+      'Modelagem de Dados',
+      'Testes de Software',
+      'Implantação de Sistemas',
+      'Java',
+      'Javascript / Angular / Jasmine',
+    ],
+    is_primary: false,
+    field_of_study: null,
+    institution_short: null,
+    sort_order: 3,
+  },
+];

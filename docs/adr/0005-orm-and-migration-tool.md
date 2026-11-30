@@ -83,3 +83,6 @@ Not recommended: forward-only migrations, CHECK/partial/deferrable constraints o
 - Use cases U1/U2 use one `REPEATABLE READ READ ONLY` transaction (or one statement); U4 uses one transaction with `pg_advisory_xact_lock` and deferred constraints.
 - Raw SQL with interpolation is banned in `apps/api/src` by lint/Semgrep (`sql.raw`, `sql.lit`, `sql.id` with non-literal arguments, `pool.query` with template strings) (SR-API-6). Migrations are exempt and reviewed by the DBA.
 - An integration test asserts that the migrated schema equals docs/data/schema.md (constraint names, deferrability, partial index predicate).
+
+## Amendment 2026-11-29 (owner decision, story EOB-221, D-221-3)
+Rule 1 changes: migrations and seed are compiled into the API image and run only by the migrator entrypoint with the owner credential; the API process never imports that code (unit test) and holds only the read-only credential. Exception to SR-K8S-4 recorded by Cybersec.

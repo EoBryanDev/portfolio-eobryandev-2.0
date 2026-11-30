@@ -2,6 +2,7 @@ import type { Span } from '@opentelemetry/api';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { NestInstrumentation } from '@opentelemetry/instrumentation-nestjs-core';
+import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { parseEnv } from '../env';
 
@@ -49,6 +50,7 @@ export function startOtel(
       }),
       new ExpressInstrumentation(),
       new NestInstrumentation(),
+      new PgInstrumentation(),
     ],
   });
   sdk.start();

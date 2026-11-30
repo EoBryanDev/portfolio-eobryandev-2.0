@@ -6,80 +6,43 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Briefcase, GraduationCap } from 'lucide-react';
 import type React from 'react';
 import { useRef } from 'react';
+import { SectionUnavailable } from './section-state';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface ITimelineItem {
+export interface ICareerEntryContent {
   readonly id: string;
-  readonly type: 'work' | 'education';
+  readonly type: 'WORK' | 'EDUCATION';
   readonly title: string;
   readonly organization: string;
   readonly period: string;
-  readonly description: string;
   readonly location: string;
+  readonly startDate: string;
+  readonly endDate: string | null;
+  readonly description: string;
   readonly highlights: readonly string[];
+  readonly order: number;
 }
 
-const TIMELINE_ITEMS: readonly ITimelineItem[] = [
-  {
-    id: 'role-senior',
-    type: 'work',
-    title: 'Fullstack Developer',
-    organization: 'Senior Sistemas (Senior Mega)',
-    period: 'Dez 2022 - Atualmente',
-    location: 'Itu, São Paulo',
-    description:
-      'Desenvolvimento de integrações complexas entre sistemas de terceiros e o MEGA ERP (segmentos de manufatura, empresarial, construção, etc...). Atuação em equipe de serviços de software focada no cliente, prestando suporte técnico avançado e apoiando a revitalização de sistemas legados. Apoio técnico estratégico em iniciativas de DevOps e inovação, incluindo a estruturação e automação de servidores de publicação.',
-    highlights: [
-      'Integrações de Sistemas',
-      'MEGA ERP',
-      'PLSQL',
-      'DevOps & Inovação',
-      'Node.js / TS',
-      'Revitalização de Legados',
-    ],
-  },
-  {
-    id: 'edu-eng',
-    type: 'education',
-    title: 'Bacharelado em Engenharia de Software',
-    organization: 'Centro Universitário Nossa Senhora do Patrocínio (CEUNSP)',
-    period: '2022 - 2025',
-    location: 'Itu, São Paulo',
-    description:
-      'Formação transdisciplinar focada no ciclo de vida completo do software. Experiência prática em arquitetura de sistemas, metodologias ágeis, segurança da informação e governança de TI. Ênfase em engenharia de qualidade, automação (DevOps) e soluções escaláveis em nuvem.',
-    highlights: [
-      'Arquitetura de Sistemas',
-      'Engenharia de Qualidade',
-      'Segurança da Informação',
-      'DevOps & Nuvem',
-      'Metodologias Ágeis',
-      'Governança de TI',
-      'PLSQL / JAVA',
-    ],
-  },
-  {
-    id: 'edu-senai',
-    type: 'education',
-    title: 'Técnico em Desenvolvimento Web Full Stack',
-    organization: 'Escola SENAI de Informática',
-    period: '2020 - 2022',
-    location: 'Itu, São Paulo',
-    description:
-      'Formação técnica intensiva focada no desenvolvimento de ponta a ponta. Experiência prática com estruturação de interfaces responsivas, modelagem de banco de dados, construção de APIs robustas, testes de software e implantação de sistemas.',
-    highlights: [
-      'Desenvolvimento Front-end',
-      'APIs RESTful',
-      'Modelagem de Dados',
-      'Testes de Software',
-      'Implantação de Sistemas',
-      'Java',
-      'Javascript / Angular / Jasmine',
-    ],
-  },
-];
+/** Structural twin of TSectionResult<ICareerV1> (client files do not import the server layer). */
+export type TCareerContent =
+  | {
+      readonly status: 'ok';
+      readonly data: { readonly entries: readonly ICareerEntryContent[] };
+    }
+  | { readonly status: 'unavailable' };
 
-export function CareerTimeline(): React.JSX.Element {
+interface ICareerTimelineProps {
+  readonly content: TCareerContent;
+}
+
+export function CareerTimeline({
+  content,
+}: ICareerTimelineProps): React.JSX.Element {
+  const items: readonly ICareerEntryContent[] =
+    content.status === 'ok'
+      ? [...content.data.entries].sort((a, b) => a.order - b.order)
+      : [];
   const containerRef = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -134,7 +97,7 @@ export function CareerTimeline(): React.JSX.Element {
         }
       });
     },
-    { scope: containerRef, dependencies: [TIMELINE_ITEMS.length] },
+    { scope: containerRef, dependencies: [items.length] },
   );
 
   return (
@@ -158,8 +121,14 @@ export function CareerTimeline(): React.JSX.Element {
           {/* Vertical central line for Desktop, left-aligned for Mobile */}
           <div className="timeline-line absolute left-6 md:left-1/2 top-0 bottom-0 w-0.5 bg-white/10 -translate-x-1/2 origin-top" />
 
+          {content.status === 'unavailable' ? (
+            <div className="relative pl-16 md:pl-0">
+              <SectionUnavailable />
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-12">
-            {TIMELINE_ITEMS.map((item, index) => {
+            {items.map((item, index) => {
               const isEven = index % 2 === 0;
               return (
                 <div
@@ -170,7 +139,7 @@ export function CareerTimeline(): React.JSX.Element {
                 >
                   {/* Icon Marker on the central timeline */}
                   <div className="timeline-icon absolute left-6 md:left-1/2 top-6 md:top-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-background border-2 border-primary flex items-center justify-center z-10 shadow-[0_0_16px_rgba(49,140,231,0.2)]">
-                    {item.type === 'work' ? (
+                    {item.type === 'WORK' ? (
                       <Briefcase className="w-5 h-5 text-primary" />
                     ) : (
                       <GraduationCap className="w-5 h-5 text-primary" />

@@ -72,8 +72,8 @@ for (const vp of VIEWPORTS) {
 
       // Hero
       await expect(page.getByText('Itu, São Paulo, Brasil.')).toBeVisible();
-      await expect(page.getByText(/DESENVOLVEDOR/)).toBeVisible();
-      await expect(page.getByText(/FULLSTACK/).first()).toBeVisible();
+      await expect(page.getByText(/DESENVOLVEDOR/i).first()).toBeVisible();
+      await expect(page.getByText(/FULLSTACK/i).first()).toBeVisible();
       await expect(
         page.getByText('Engenharia de Software, Cruzeiro do Sul 2025'),
       ).toBeVisible();

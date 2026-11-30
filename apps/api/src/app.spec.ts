@@ -34,11 +34,16 @@ describe('app smoke', () => {
     expect(res.headers.get('x-request-id')).toBeTruthy();
   });
 
-  it('serves /readyz once bootstrapped', async () => {
+  it('boots with an unreachable database and answers /readyz 503 within the budget', async () => {
+    const started = Date.now();
     const res = await fetch(`${base}/readyz`);
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok', checks: {} });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      status: 'error',
+      checks: { database: 'error' },
+    });
+    expect(Date.now() - started).toBeLessThan(1500);
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
