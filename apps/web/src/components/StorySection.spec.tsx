@@ -6,11 +6,12 @@ const h = vi.hoisted(() => ({
   reduced: false,
   timeline: vi.fn(),
   refresh: vi.fn(),
+  tl: { to: vi.fn().mockReturnThis() },
   revert: vi.fn(),
 }));
 
 vi.mock('gsap', () => {
-  const tl = { to: vi.fn().mockReturnThis() };
+  const tl = h.tl;
   h.timeline.mockImplementation(() => tl);
   return {
     default: {
@@ -50,6 +51,7 @@ const passages = [
 beforeEach(() => {
   h.reduced = false;
   h.timeline.mockClear();
+  h.tl.to.mockClear();
   h.refresh.mockClear();
   h.revert.mockClear();
   window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as never;
@@ -91,6 +93,40 @@ describe('StorySection', () => {
     expect(h.refresh).toHaveBeenCalled();
     unmount();
     expect(h.revert).toHaveBeenCalled();
+  });
+
+  it('stacks the trail above the current passage: 2 on desktop, rest at 0, all in DOM', () => {
+    const four = [...passages, { id: 'd', text: 'Quarta', order: 4 }];
+    render(<StorySection passages={four} />);
+    const calls = h.tl.to.mock.calls as [
+      unknown,
+      Record<string, unknown>,
+      number,
+    ][];
+    const trail = calls.filter(([, v]) => typeof v['y'] === 'function');
+    // transition into passage 4 (at 2.75): ranks 1..3 -> 0.25, 0.12, 0
+    const last = trail
+      .filter(([, , at]) => at === 2.75)
+      .map(([, v]) => v['opacity']);
+    expect(last).toEqual([0, 0.12, 0.25]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    const y = trail.find(([, , at]) => at === 0.75)?.[1]['y'] as () => number;
+    expect(y()).toBeLessThan(0);
+  });
+
+  it('limits the trail to 1 passage on mobile', () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as never;
+    render(<StorySection passages={passages} />);
+    const calls = h.tl.to.mock.calls as [
+      unknown,
+      Record<string, unknown>,
+      number,
+    ][];
+    const last = calls
+      .filter(([, v]) => typeof v['y'] === 'function')
+      .filter(([, , at]) => at === 1.75)
+      .map(([, v]) => v['opacity']);
+    expect(last).toEqual([0, 0.25]);
   });
 
   it('under reduced motion creates no timeline and keeps a static list', () => {
