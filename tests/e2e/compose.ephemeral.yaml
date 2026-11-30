@@ -45,6 +45,8 @@ services:
       FEATURE_STORY_SECTION: "true"
       API_BASE_URL: http://api:3001
       API_TIMEOUT_MS: "1500"
+      # Runtime config check (readContentEnv) fails without it and every section falls back (found by EOB-286 QA).
+      ASSETS_BASE_URL: https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
     depends_on:
       api: { condition: service_healthy }
     healthcheck:
