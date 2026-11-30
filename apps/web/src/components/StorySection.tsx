@@ -19,6 +19,8 @@ export interface IStorySectionProps {
   readonly passages: readonly IStoryPassage[];
 }
 
+const TRAIL_GAP = 16;
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 export function StorySection({
@@ -70,19 +72,40 @@ export function StorySection({
           },
         });
 
-        items.forEach((item, i) => {
-          const at = i;
+        // Reading trail: previous passages stack ABOVE the current one
+        // (2 on desktop, 1 on mobile); older ones fade to 0 but stay in the
+        // DOM. Offsets are measured, so passages of any height never overlap.
+        const maxTrail = horizontal ? 1 : 2;
+        const trailOpacity = (rank: number): number =>
+          rank > maxTrail ? 0 : rank === 1 ? 0.25 : 0.12;
+        const offset = (i: number, current: number): number => {
+          const height = (k: number): number => items[k]?.offsetHeight ?? 0;
+          let between = 0;
+          for (let k = i + 1; k < current; k += 1)
+            between += height(k) + TRAIL_GAP;
+          return -(height(i) / 2 + height(current) / 2 + TRAIL_GAP + between);
+        };
+
+        items.forEach((item, j) => {
           tl.to(
             item,
             { opacity: 1, y: 0, duration: 0.25, ease: 'power2.out' },
-            at,
+            j,
           );
-          if (i < total - 1) {
-            tl.to(
-              item,
-              { opacity: 0.25, y: -24, duration: 0.25, ease: 'power2.in' },
-              at + 0.75,
-            );
+          if (j < total - 1) {
+            // While passage j+1 enters, every earlier passage moves up a rank.
+            for (let i = 0; i <= j; i += 1) {
+              tl.to(
+                items[i] as HTMLElement,
+                {
+                  opacity: trailOpacity(j + 1 - i),
+                  y: () => offset(i, j + 1),
+                  duration: 0.25,
+                  ease: 'power2.in',
+                },
+                j + 0.75,
+              );
+            }
           }
         });
         if (progress) {
