@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { HERO_BUILT_IN } from '@/content/built-in/hero';
 import { Hero } from './Hero';
 
 // Mock GSAP and @gsap/react
@@ -23,18 +24,64 @@ vi.mock('@gsap/react', () => ({
   },
 }));
 
-describe('Hero', () => {
-  it('renders the marquee headline', () => {
-    render(<Hero />);
+const ok = { status: 'ok', data: HERO_BUILT_IN } as const;
 
-    const elements = screen.getAllByText(/MAURICIO BRYAN DE ANDRADE VIANA/i);
-    expect(elements.length).toBeGreaterThan(0);
+describe('Hero', () => {
+  it('renders built-in content', () => {
+    render(<Hero content={ok} />);
+    expect(
+      screen.getAllByText(/MAURICIO BRYAN DE ANDRADE VIANA/i).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('Itu, São Paulo, Brasil.')).toBeDefined();
+    expect(screen.getByText('DESENVOLVEDOR')).toBeDefined();
+    expect(screen.getByText('FULLSTACK')).toBeDefined();
+    expect(
+      screen.getByText('Engenharia de Software, Cruzeiro do Sul 2025'),
+    ).toBeDefined();
+    expect(screen.getByAltText('Mauricio Bryan')).toBeDefined();
   });
 
-  it('renders the location badge and image', () => {
-    render(<Hero />);
-
+  it('shows inline unavailable when education is missing', () => {
+    render(
+      <Hero
+        content={{ status: 'ok', data: { ...HERO_BUILT_IN, education: null } }}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toMatch(/Indispon/);
     expect(screen.getByText('Itu, São Paulo, Brasil.')).toBeDefined();
-    expect(screen.getByAltText('Mauricio Bryan')).toBeDefined();
+  });
+
+  it('shows neutral dot and unavailable when location is missing', () => {
+    const { container } = render(
+      <Hero
+        content={{ status: 'ok', data: { ...HERO_BUILT_IN, location: '' } }}
+      />,
+    );
+    expect(container.querySelector('.animate-ping')).toBeNull();
+    expect(container.querySelector('.bg-neutral-500.h-2')).not.toBeNull();
+  });
+
+  it('keeps the role block when role is missing', () => {
+    render(
+      <Hero content={{ status: 'ok', data: { ...HERO_BUILT_IN, role: '' } }} />,
+    );
+    expect(screen.getByText('Cargo indisponível no momento')).toBeDefined();
+  });
+
+  it('hides the portrait when null but keeps the section', () => {
+    render(
+      <Hero
+        content={{ status: 'ok', data: { ...HERO_BUILT_IN, portrait: null } }}
+      />,
+    );
+    expect(screen.queryByAltText('Mauricio Bryan')).toBeNull();
+    expect(screen.getByText('FULLSTACK')).toBeDefined();
+  });
+
+  it('renders every field unavailable', () => {
+    const { container } = render(<Hero content={{ status: 'unavailable' }} />);
+    expect(screen.getAllByRole('status')).toHaveLength(3);
+    expect(container.querySelector('.animate-ping')).toBeNull();
+    expect(screen.queryByAltText('Mauricio Bryan')).toBeNull();
   });
 });
