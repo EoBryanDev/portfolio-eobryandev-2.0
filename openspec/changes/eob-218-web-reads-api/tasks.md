@@ -26,7 +26,7 @@ Each task owns `apps/web/src/components/<Component>.tsx` + its spec, `apps/web/s
 
 ## 4. G3 - Wiring (last code task, alone, after all G2 tasks are merged)
 
-- [ ] EOB-262 `page.tsx`: Header-independent layout kept; `HeroSection`, `PersonaWords`, `StorySectionGate`, `TechStackSection`, `CareerSection`, `ProjectsSection`, each API section in its own `<Suspense>` with its skeleton, parallel by construction; `Hero` renders `HeroPortrait`; `compose.ephemeral.yaml`: `web` gets `FEATURE_CONTENT_API=true`, `FEATURE_STORY_SECTION=true`, `API_BASE_URL=http://api:3001`, `API_TIMEOUT_MS=1500`, `depends_on: api healthy`; `web-baseline` stays flag off; `SEED_PROFILE` parameterized; `ephemeral.yml` adds the production-seed parity phase (D-218-9); page-level test: one section failing leaves the others rendered; `openspec validate --strict` (frontend, qa)
+- [x] EOB-262 `page.tsx`: Header-independent layout kept; `HeroSection`, `PersonaWords`, `StorySectionGate`, `TechStackSection`, `CareerSection`, `ProjectsSection`, each API section in its own `<Suspense>` with its skeleton, parallel by construction; `Hero` renders `HeroPortrait`; `compose.ephemeral.yaml`: `web` gets `FEATURE_CONTENT_API=true`, `FEATURE_STORY_SECTION=true`, `API_BASE_URL=http://api:3001`, `API_TIMEOUT_MS=1500`, `depends_on: api healthy`; `web-baseline` stays flag off; `SEED_PROFILE` parameterized; `ephemeral.yml` adds the production-seed parity phase (D-218-9); page-level test: one section failing leaves the others rendered; `openspec validate --strict` (frontend, qa)
 
 ## 5. G4 - QA and design reviews (parallel, after G3 is merged; each QA task owns its own spec file under `tests/e2e/specs/`)
 
