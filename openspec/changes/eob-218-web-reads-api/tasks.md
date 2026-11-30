@@ -37,10 +37,10 @@ Each task owns `apps/web/src/components/<Component>.tsx` + its spec, `apps/web/s
 - [x] EOB-290 `projects.spec.ts`: `ci` project with image, broken image -> "Sem imagem" same box, `https`-only links, SR-IMG-6 optimizer checks (qa)
 - [x] EOB-291 `story.spec.ts`: `ci` passages in order, single pin/scrub, coexistence with PersonaWords (no gap, Tech Stack follows), flag off -> absent (qa)
 - [x] EOB-343 Visual parity: `visual.spec.ts` runs in the production-seed phase, flag-on `web` vs flag-off `web-baseline` at 360/768/1280/1920, all sections; only the project media area (16:9 box) is masked in addition to the existing masks; production has no project images yet, so the page is otherwise unchanged (qa)
-- [ ] EOB-246 Design review of fallback and skeleton states on the ephemeral stack, findings as Linear comments (designer)
-- [ ] EOB-278 Design review of the Hero states (designer)
-- [ ] EOB-282 Design review of the project image states, including the new 16:9 media box with and without an image at the four viewports (designer)
-- [ ] EOB-285 Motion design review of the story section with the `ci` passages, checking pin spacing against the taller 16:9 project cards further down the page (designer)
+- [x] EOB-246 Design review of fallback and skeleton states on the ephemeral stack, findings as Linear comments (designer)
+- [x] EOB-278 Design review of the Hero states (designer)
+- [x] EOB-282 Design review of the project image states, including the new 16:9 media box with and without an image at the four viewports (designer)
+- [x] EOB-285 Motion design review of the story section with the `ci` passages, checking pin spacing against the taller 16:9 project cards further down the page (designer)
 
 ## 6. Infra (oci-infra, infra gate; tracked in Linear, not part of this checklist)
 
