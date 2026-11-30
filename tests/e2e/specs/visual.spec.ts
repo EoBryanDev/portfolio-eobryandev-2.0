@@ -38,8 +38,12 @@ const SECTIONS: Record<string, string> = {
   projects: '#projects',
   contact: '#contact',
 };
-const MASK_CSS =
-  'canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}';
+// EOB-343: only the project media area (16:9 box) is masked in addition; production has no project
+// images yet, so everything else must stay pixel-identical (flag-on web vs flag-off web-baseline).
+// Hidden, not removed: the box keeps its size so layout differences are still caught.
+const PROJECT_MEDIA_MASK =
+  '#projects [class*="aspect-video"],#projects [class*="aspect-[16/9]"]{visibility:hidden !important}';
+const MASK_CSS = `canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}${PROJECT_MEDIA_MASK}`;
 
 type Shots = Record<string, Buffer>;
 
@@ -159,7 +163,7 @@ for (const vp of VIEWPORTS) {
       let baseShots: Shots = {};
       let candShots: Shots = {};
 
-      test(`control: baseline vs baseline @${vp.name}`, async ({
+      test(`control: baseline vs baseline @${vp.name} @parity`, async ({
         browser,
         page,
       }, testInfo) => {
@@ -208,7 +212,7 @@ for (const vp of VIEWPORTS) {
       });
 
       for (const name of Object.keys(SECTIONS)) {
-        test(`${name} @${vp.name}: web vs web-baseline`, async ({
+        test(`${name} @${vp.name}: web vs web-baseline @parity`, async ({
           browser,
           page,
         }, testInfo) => {
