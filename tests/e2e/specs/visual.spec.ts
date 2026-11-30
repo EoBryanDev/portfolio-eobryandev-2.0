@@ -12,7 +12,7 @@ import { expect, type Page, test } from '@playwright/test';
  * Playwright HTML report (tests/e2e/playwright-report), which CI uploads as an artifact.
  *
  * Masked (hidden via CSS, identical in both runs): particle canvas, binary pattern and the infinite
- * hero marquee (time based). GSAP ignores prefers-reduced-motion, so animation is settled by scrolling
+ * hero marquee (time based) and the hero portrait image (different source asset, see HERO_PORTRAIT_MASK). GSAP ignores prefers-reduced-motion, so animation is settled by scrolling
  * each section to its bottom and waiting, not by reduced motion.
  *
  * Mobile (360): EOB-204 saw ~1px sub-pixel shifts and an unstable baseline-vs-baseline control.
@@ -43,7 +43,13 @@ const SECTIONS: Record<string, string> = {
 // Hidden, not removed: the box keeps its size so layout differences are still caught.
 const PROJECT_MEDIA_MASK =
   '#projects [class*="aspect-video"],#projects [class*="aspect-[16/9]"]{visibility:hidden !important}';
-const MASK_CSS = `canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}${PROJECT_MEDIA_MASK}`;
+// Hero portrait: baseline serves the static /hero-me.png (2268px PNG, optimizer without `sizes`); the
+// flag-on web serves the bucket asset (1600px WebP re-encoded by prepare-image, D-221-6) with `sizes`,
+// so the optimizer picks another width and lossy encode. The pixels legitimately differ (same box,
+// same aspect); hidden, not removed, so the layout is still compared.
+const HERO_PORTRAIT_MASK =
+  'img[alt="Mauricio Bryan"]{visibility:hidden !important}';
+const MASK_CSS = `canvas,#binary-pattern,div.mix-blend-difference{visibility:hidden !important}${PROJECT_MEDIA_MASK}${HERO_PORTRAIT_MASK}`;
 
 type Shots = Record<string, Buffer>;
 
