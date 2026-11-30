@@ -30,13 +30,13 @@ Each task owns `apps/web/src/components/<Component>.tsx` + its spec, `apps/web/s
 
 ## 5. G4 - QA and design reviews (parallel, after G3 is merged; each QA task owns its own spec file under `tests/e2e/specs/`)
 
-- [ ] EOB-273 `content-fallback.spec.ts` FR-12 in the ephemeral stack: API stopped (fresh web) -> `200` <= 2.0 s, static parts render, Hero inline and section cards show the pt-BR copy, no story section; one path forced to 503 (fault-injection proxy or stopped DB) -> only that section falls back; stale-on-error with `CONTENT_REVALIDATE_SECONDS` > 0 on a dedicated web instance; retry recovers (qa)
+- [x] EOB-273 `content-fallback.spec.ts` FR-12 in the ephemeral stack: API stopped (fresh web) -> `200` <= 2.0 s, static parts render, Hero inline and section cards show the pt-BR copy, no story section; one path forced to 503 (fault-injection proxy or stopped DB) -> only that section falls back; stale-on-error with `CONTENT_REVALIDATE_SECONDS` > 0 on a dedicated web instance; retry recovers (qa)
 - [ ] EOB-286 `hero.spec.ts`: `ci` seed values, portrait via `/_next/image` avif/webp, missing portrait keeps layout (qa)
 - [ ] EOB-288 `tech-stack.spec.ts`: `ci` seed order and levels, expand interaction, unavailable state (qa)
 - [ ] EOB-289 `career.spec.ts`: `ci` seed order, `endDate: null` label, unavailable state (qa)
 - [ ] EOB-290 `projects.spec.ts`: `ci` project with image, broken image -> "Sem imagem" same box, `https`-only links, SR-IMG-6 optimizer checks (qa)
 - [ ] EOB-291 `story.spec.ts`: `ci` passages in order, single pin/scrub, coexistence with PersonaWords (no gap, Tech Stack follows), flag off -> absent (qa)
-- [ ] EOB-343 Visual parity: `visual.spec.ts` runs in the production-seed phase, flag-on `web` vs flag-off `web-baseline` at 360/768/1280/1920, all sections; only the project media area (16:9 box) is masked in addition to the existing masks; production has no project images yet, so the page is otherwise unchanged (qa)
+- [x] EOB-343 Visual parity: `visual.spec.ts` runs in the production-seed phase, flag-on `web` vs flag-off `web-baseline` at 360/768/1280/1920, all sections; only the project media area (16:9 box) is masked in addition to the existing masks; production has no project images yet, so the page is otherwise unchanged (qa)
 - [ ] EOB-246 Design review of fallback and skeleton states on the ephemeral stack, findings as Linear comments (designer)
 - [ ] EOB-278 Design review of the Hero states (designer)
 - [ ] EOB-282 Design review of the project image states, including the new 16:9 media box with and without an image at the four viewports (designer)
