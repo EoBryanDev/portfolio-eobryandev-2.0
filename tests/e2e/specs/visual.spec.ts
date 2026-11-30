@@ -38,11 +38,15 @@ const SECTIONS: Record<string, string> = {
   projects: '#projects',
   contact: '#contact',
 };
-// EOB-343: only the project media area (16:9 box) is masked in addition; production has no project
-// images yet, so everything else must stay pixel-identical (flag-on web vs flag-off web-baseline).
-// Hidden, not removed: the box keeps its size so layout differences are still caught.
+// EOB-343: only the project media area is neutralized in the projects section; production has no
+// project images yet, so everything else must stay pixel-identical (flag-on web vs flag-off
+// web-baseline). The owner approved the media box becoming 16:9 (`aspect-video`, ProjectImage)
+// instead of the old fixed `h-48 sm:h-56` box, so the two pages differ in height by design. The
+// media box is the first child of `.project-card` on BOTH pages (verified against
+// origin/main ProjectShowcase.tsx); it gets the same fixed height and its content is hidden
+// (image vs "Sem Imagem"/icon fallback), so card layout, text and spacing are still compared.
 const PROJECT_MEDIA_MASK =
-  '#projects [class*="aspect-video"],#projects [class*="aspect-[16/9]"]{visibility:hidden !important}';
+  '#projects .project-card>div:first-child{height:200px !important;aspect-ratio:auto !important}#projects .project-card>div:first-child>*{visibility:hidden !important}';
 // Hero portrait: baseline serves the static /hero-me.png (2268px PNG, optimizer without `sizes`); the
 // flag-on web serves the bucket asset (1600px WebP re-encoded by prepare-image, D-221-6) with `sizes`,
 // so the optimizer picks another width and lossy encode. The pixels legitimately differ (same box,
