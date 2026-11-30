@@ -1,76 +1,49 @@
 'use client';
 import { useGSAP } from '@gsap/react';
+import type {
+  ITechStackV1,
+  TSkillLevel,
+  TTechIconKey,
+} from '@portfolio/api-types';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import type { LucideIcon } from 'lucide-react';
 import { ChevronDown, ChevronUp, Layers, Terminal, Users } from 'lucide-react';
 import type React from 'react';
 import { useRef, useState } from 'react';
+import { SectionUnavailable } from './section-state';
 
 gsap.registerPlugin(ScrollTrigger);
 
-interface ITechSkill {
-  readonly name: string;
-  readonly level: string;
+const ICONS: Readonly<Record<TTechIconKey, LucideIcon>> = {
+  LAYERS: Layers,
+  TERMINAL: Terminal,
+  USERS: Users,
+};
+
+const LEVEL_LABELS: Readonly<Record<TSkillLevel, string>> = {
+  ADVANCED: 'Avançado',
+  INTERMEDIATE: 'Intermediário',
+  BASIC: 'Básico',
+};
+
+const byOrder = (
+  a: { readonly order: number },
+  b: { readonly order: number },
+) => a.order - b.order;
+
+// Structurally equal to TSectionResult<ITechStackV1> (the content layer is server-only).
+type TTechStackContent =
+  | { readonly status: 'ok'; readonly data: ITechStackV1 }
+  | { readonly status: 'unavailable' };
+
+export interface ITechStackProps {
+  readonly content: TTechStackContent;
 }
 
-interface ITechCategory {
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly icon: React.ReactNode;
-  readonly skills: readonly ITechSkill[];
-}
-
-const TECH_CATEGORIES: readonly ITechCategory[] = [
-  {
-    id: 'fullstack',
-    title: 'Fullstack',
-    description:
-      'Aplicações web de alta performance, interfaces responsivas e desenvolvimento de APIs escaláveis.',
-    icon: <Layers className="w-6 h-6 text-primary" />,
-    skills: [
-      { name: 'Node.js / Express', level: 'Avançado' },
-      { name: 'React.js / Next.js', level: 'Avançado' },
-      { name: 'TypeScript / JavaScript', level: 'Avançado' },
-      { name: 'PL/SQL & PostgreSQL', level: 'Avançado' },
-      { name: 'MongoDB / Redis', level: 'Intermediário' },
-      { name: 'Tailwind CSS', level: 'Avançado' },
-      { name: 'IA', level: 'Intermediário' },
-    ],
-  },
-  {
-    id: 'devops',
-    title: 'DevOps',
-    description:
-      'Automação de infraestrutura, pipelines de integração contínua e orquestração de deploys.',
-    icon: <Terminal className="w-6 h-6 text-primary" />,
-    skills: [
-      { name: 'Docker / Containers', level: 'Avançado' },
-      { name: 'Kubernetes', level: 'Intermediário' },
-      { name: 'Ansible / Terraform', level: 'Intermediário' },
-      { name: 'Linux', level: 'Intermediário' },
-      { name: 'Git', level: 'Avançado' },
-      { name: 'Pipelines CI/CD', level: 'Intermediário' },
-      { name: 'Cloud Computing', level: 'Básico' },
-    ],
-  },
-  {
-    id: 'softskills',
-    title: 'Soft Skills',
-    description:
-      'Comunicação técnica eficaz, resolução autônoma de problemas e metodologias ágeis.',
-    icon: <Users className="w-6 h-6 text-primary" />,
-    skills: [
-      { name: 'Inglês Profissional', level: 'Intermediário' },
-      { name: 'Comunicação Técnica', level: 'Avançado' },
-      { name: 'Engenharia Iterativa', level: 'Avançado' },
-      { name: 'Resolução de Problemas', level: 'Avançado' },
-      { name: 'Colaboração & Ágil', level: 'Avançado' },
-    ],
-  },
-];
-
-export function TechStack(): React.JSX.Element {
+export function TechStack({ content }: ITechStackProps): React.JSX.Element {
+  const categories =
+    content.status === 'ok' ? [...content.data.categories].sort(byOrder) : [];
   const [expandedId, setExpandedId] = useState<string | null>('fullstack');
   const containerRef = useRef<HTMLElement>(null);
 
@@ -111,7 +84,7 @@ export function TechStack(): React.JSX.Element {
         );
       });
     },
-    { scope: containerRef, dependencies: [TECH_CATEGORIES.length] },
+    { scope: containerRef, dependencies: [categories.length] },
   );
 
   const toggleCategory = (id: string): void => {
@@ -135,65 +108,70 @@ export function TechStack(): React.JSX.Element {
           </p>
         </div>
 
-        <div className="tech-categories flex flex-col gap-6">
-          {TECH_CATEGORIES.map((category) => {
-            const isExpanded = expandedId === category.id;
-            return (
-              <div
-                key={category.id}
-                className="tech-category transition-all duration-300 rounded-2xl border border-white/10 bg-white/3 backdrop-blur-md overflow-hidden"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleCategory(category.id)}
-                  className="w-full px-8 py-6 flex items-center justify-between text-left hover:bg-white/2 transition-colors cursor-pointer"
-                  aria-expanded={isExpanded}
+        {content.status === 'unavailable' ? (
+          <SectionUnavailable />
+        ) : (
+          <div className="tech-categories flex flex-col gap-6">
+            {categories.map((category) => {
+              const Icon = ICONS[category.iconKey];
+              const isExpanded = expandedId === category.id;
+              return (
+                <div
+                  key={category.id}
+                  className="tech-category transition-all duration-300 rounded-2xl border border-white/10 bg-white/3 backdrop-blur-md overflow-hidden"
                 >
-                  <div className="flex items-center gap-6">
-                    <div className="p-3 rounded-xl bg-white/5 border border-white/10 shrink-0">
-                      {category.icon}
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(category.id)}
+                    className="w-full px-8 py-6 flex items-center justify-between text-left hover:bg-white/2 transition-colors cursor-pointer"
+                    aria-expanded={isExpanded}
+                  >
+                    <div className="flex items-center gap-6">
+                      <div className="p-3 rounded-xl bg-white/5 border border-white/10 shrink-0">
+                        <Icon className="w-6 h-6 text-primary" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-white mb-1">
+                          {category.title}
+                        </h3>
+                        <p className="text-sm text-neutral-400 line-clamp-1 md:line-clamp-none">
+                          {category.description}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-xl font-bold text-white mb-1">
-                        {category.title}
-                      </h3>
-                      <p className="text-sm text-neutral-400 line-clamp-1 md:line-clamp-none">
-                        {category.description}
-                      </p>
+                    <div className="shrink-0 ml-4 text-neutral-400 hover:text-primary transition-colors">
+                      {isExpanded ? (
+                        <ChevronUp className="w-5 h-5" />
+                      ) : (
+                        <ChevronDown className="w-5 h-5" />
+                      )}
                     </div>
-                  </div>
-                  <div className="shrink-0 ml-4 text-neutral-400 hover:text-primary transition-colors">
-                    {isExpanded ? (
-                      <ChevronUp className="w-5 h-5" />
-                    ) : (
-                      <ChevronDown className="w-5 h-5" />
-                    )}
-                  </div>
-                </button>
+                  </button>
 
-                {isExpanded && (
-                  <div className="px-8 pb-8 pt-2 border-t border-white/5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                      {category.skills.map((skill) => (
-                        <div
-                          key={skill.name}
-                          className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/5 hover:border-primary/30 transition-colors"
-                        >
-                          <span className="font-medium text-white text-sm">
-                            {skill.name}
-                          </span>
-                          <span className="text-xs px-3 py-1 rounded-full bg-primary/10 text-primary font-semibold border border-primary/20">
-                            {skill.level}
-                          </span>
-                        </div>
-                      ))}
+                  {isExpanded && (
+                    <div className="px-8 pb-8 pt-2 border-t border-white/5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        {[...category.skills].sort(byOrder).map((skill) => (
+                          <div
+                            key={skill.name}
+                            className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/5 hover:border-primary/30 transition-colors"
+                          >
+                            <span className="font-medium text-white text-sm">
+                              {skill.name}
+                            </span>
+                            <span className="text-xs px-3 py-1 rounded-full bg-primary/10 text-primary font-semibold border border-primary/20">
+                              {LEVEL_LABELS[skill.level]}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );
