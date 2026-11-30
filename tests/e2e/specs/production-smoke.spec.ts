@@ -97,12 +97,15 @@ test.describe('headers', () => {
 });
 
 test.describe('optimizer', () => {
-  test('/_next/image returns 200 image/webp', async ({ request }) => {
+  test('/_next/image returns 200 image/avif or image/webp', async ({
+    request,
+  }) => {
     const res = await timed('GET /_next/image', () =>
       request.get(IMG, { headers: ACCEPT }),
     );
     expect(res.status()).toBe(200);
-    expect(res.headers()['content-type']).toBe('image/webp');
+    // Accept lists avif first; the PR image negotiates avif (ADR 0009 formats), the old production image webp.
+    expect(res.headers()['content-type']).toMatch(/^image\/(avif|webp)$/);
     expect((await res.body()).length).toBeGreaterThan(0);
   });
 

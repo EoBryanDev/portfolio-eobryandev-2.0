@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -10,15 +9,11 @@ import { expect, test } from '@playwright/test';
  * 503 for chosen paths. Ephemeral project only; serial because it stops/starts containers.
  */
 const NET = process.env.EPHEMERAL_NETWORK ?? 'portfolio-ephemeral_default';
-const PROJECT = process.env.COMPOSE_PROJECT ?? 'portfolio-ephemeral';
 const IMAGE = process.env.WEB_IMAGE ?? 'portfolio-web:pr';
-const COMPOSE_FILE = resolve(__dirname, '../compose.ephemeral.yaml');
 const UNAVAILABLE = 'Conteúdo temporariamente indisponível';
 
 const docker = (...a: string[]) =>
   execFileSync('docker', a, { encoding: 'utf8' }).trim();
-const compose = (...a: string[]) =>
-  docker('compose', '-p', PROJECT, '-f', COMPOSE_FILE, ...a);
 
 const PROXY_JS = `
 const http=require('http');let fail=[];
@@ -39,6 +34,10 @@ function runWeb(name: string, port: number, env: Record<string, string>) {
     FEATURE_STORY_SECTION: 'true',
     API_TIMEOUT_MS: '1500',
     CONTENT_REVALIDATE_SECONDS: '0',
+    // readContentEnv fails without it and every section falls back (kind "config").
+    ASSETS_BASE_URL:
+      process.env.ASSETS_BASE_URL ??
+      'https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/',
     ...env,
   }).flatMap(([k, v]) => ['-e', `${k}=${v}`]);
   docker('rm', '-f', name);
@@ -92,16 +91,16 @@ test.describe
           docker('rm', '-f', n);
         } catch {}
       }
-      try {
-        compose('start', 'api');
-      } catch {}
     });
 
     test('API fully down: 200 <= 2.0 s, static parts render, unavailable cards, no story', async ({
       page,
     }) => {
-      compose('stop', 'api');
-      runWeb('fx-web-down', 3110, { API_BASE_URL: 'http://api:3001' });
+      // Unreachable host instead of stopping the shared `api`: other spec files run in
+      // parallel against the shared `web` and would see the fallback.
+      runWeb('fx-web-down', 3110, {
+        API_BASE_URL: 'http://api-down.invalid:3001',
+      });
       await waitUp('http://127.0.0.1:3110/readyz');
       const t0 = Date.now();
       const res = await page.goto('http://127.0.0.1:3110/');
@@ -121,11 +120,10 @@ test.describe
         await expect(sec.getByText(UNAVAILABLE)).toBeVisible();
         await expect(sec.getByRole('status')).toBeVisible();
         await expect(
-          sec.getByRole('button', { name: 'Tentar novamente' }),
+          sec.getByRole('link', { name: 'Tentar novamente' }),
         ).toBeVisible();
       }
       await expect(page.locator('#story')).toHaveCount(0);
-      compose('start', 'api');
     });
 
     test('one path 503: only Projects falls back; retry recovers', async ({
@@ -168,7 +166,7 @@ test.describe
       await page.evaluate(() => {
         (window as unknown as { __noNav: boolean }).__noNav = true;
       });
-      await projects.getByRole('button', { name: 'Tentar novamente' }).click();
+      await projects.getByRole('link', { name: 'Tentar novamente' }).click();
       await expect(projects.getByText(UNAVAILABLE)).toHaveCount(0, {
         timeout: 10_000,
       });
