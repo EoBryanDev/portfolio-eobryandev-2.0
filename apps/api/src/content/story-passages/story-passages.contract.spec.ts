@@ -107,17 +107,20 @@ describe('GET /story-passages contract', () => {
   it.each([
     ['ECONNREFUSED', 'connect ECONNREFUSED 10.1.2.3:5432'],
     ['57P03', 'the database system is starting up'],
-  ])('503 when the repository fails with %s, leaking nothing', async (code, message) => {
-    findAll = async () => {
-      throw Object.assign(new Error(message), { code });
-    };
-    const res = await fetch(`${base}/story-passages`);
-    const text = await res.text();
+  ])(
+    '503 when the repository fails with %s, leaking nothing',
+    async (code, message) => {
+      findAll = async () => {
+        throw Object.assign(new Error(message), { code });
+      };
+      const res = await fetch(`${base}/story-passages`);
+      const text = await res.text();
 
-    expect(res.status).toBe(503);
-    expect(res.headers.get('retry-after')).toBe('5');
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expectValid('Problem', JSON.parse(text));
-    expect(text).not.toMatch(/10\.1\.2\.3|5432|57P03|ECONNREFUSED|stack/);
-  });
+      expect(res.status).toBe(503);
+      expect(res.headers.get('retry-after')).toBe('5');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expectValid('Problem', JSON.parse(text));
+      expect(text).not.toMatch(/10\.1\.2\.3|5432|57P03|ECONNREFUSED|stack/);
+    },
+  );
 });

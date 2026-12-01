@@ -13,16 +13,12 @@ describe('flags', () => {
     expect(isFlagOn(v)).toBe(true);
   });
 
-  it.each([
-    undefined,
-    '',
-    'false',
-    '0',
-    'yes?',
-    'maybe',
-  ])('treats %s as off', (v) => {
-    expect(isFlagOn(v)).toBe(false);
-  });
+  it.each([undefined, '', 'false', '0', 'yes?', 'maybe'])(
+    'treats %s as off',
+    (v) => {
+      expect(isFlagOn(v)).toBe(false);
+    },
+  );
 
   it('reads the environment at call time, not import time', () => {
     expect(getFlags().storySection).toBe(false);
