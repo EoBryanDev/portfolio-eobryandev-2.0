@@ -29,7 +29,7 @@ export const BUILT_IN_CAREER = {
       id: 'edu-eng',
       type: 'EDUCATION',
       title: 'Bacharelado em Engenharia de Software',
-      organization: 'Centro Universitário Nossa Senhora do Patrocínio (CEUNSP)',
+      organization: 'Universidade Cruzeiro do Sul',
       period: '2022 - 2025',
       startDate: '2022-01',
       endDate: '2025-12',

@@ -28,7 +28,7 @@ describe('CareerTimeline', () => {
     expect(screen.getByText('Senior Sistemas (Senior Mega)')).toBeDefined();
     expect(
       screen.getByText(
-        'Centro Universitário Nossa Senhora do Patrocínio (CEUNSP)',
+        'Universidade Cruzeiro do Sul',
       ),
     ).toBeDefined();
     // endDate null: the API period text is shown as is
