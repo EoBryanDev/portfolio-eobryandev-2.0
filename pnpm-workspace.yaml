@@ -50,3 +50,6 @@ publicHoistPattern:
   - '*prettier*'
   - '@types/react'
   - '@types/react-dom'
+
+overrides:
+  cross-spawn: ">=7.1.0"
