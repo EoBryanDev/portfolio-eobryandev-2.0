@@ -29,4 +29,4 @@ The Cloudflare zone SHALL use SSL mode Full (strict), send HSTS and enforce a mi
 - **GIVEN** the zone settings applied
 - **WHEN** the site is requested over HTTPS
 - **THEN** the response carries `Strict-Transport-Security`
-- **AND** TLS 1.1 is refused
+- **AND** TLS 1.1 is refused (no observed evidence yet, min TLS 1.2 is set as code)
