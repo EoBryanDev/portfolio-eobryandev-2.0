@@ -32,7 +32,7 @@ export const BUILT_IN_PROJECTS = {
         'Framework de portfólio ultra-otimizado atingindo mais de 90 no Lighthouse. Integra letreiros contínuos em loop, mecânicas customizadas de pin do GSAP e gerenciamento de estado de fundo ambiente.',
       tags: ['React', 'GSAP', 'Tailwind CSS', 'Spline 3D'],
       githubUrl: 'https://github.com/EoBryanDev/my-portfolio',
-      liveUrl: 'https://example.com/',
+      liveUrl: null,
       isFeatured: true,
       image: null,
       order: 2,
