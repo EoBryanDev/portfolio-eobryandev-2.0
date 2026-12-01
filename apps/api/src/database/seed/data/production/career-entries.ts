@@ -30,7 +30,7 @@ export const PRODUCTION_CAREER_ENTRIES: readonly ISeedCareerEntryRow[] = [
     slug: 'edu-eng',
     type: 'EDUCATION',
     title: 'Bacharelado em Engenharia de Software',
-    organization: 'Centro Universitário Nossa Senhora do Patrocínio (CEUNSP)',
+    organization: 'Universidade Cruzeiro do Sul',
     location: 'Itu, São Paulo',
     period_label: '2022 - 2025',
     start_date: '2022-01-01',
