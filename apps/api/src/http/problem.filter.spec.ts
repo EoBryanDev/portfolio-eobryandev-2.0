@@ -81,29 +81,34 @@ describe('ProblemFilter (503, no-store, redacted logs)', () => {
     error.mockClear();
   });
 
-  it.each([
-    'pg-down',
-    'pool-timeout',
-    'sqlstate',
-  ])('maps the database failure %s to 503 dependency-unavailable with Retry-After 5', async (path) => {
-    const res = await fetch(`${base}/${path}`);
-    const text = await res.text();
-    const body = JSON.parse(text) as { type: string };
+  it.each(['pg-down', 'pool-timeout', 'sqlstate'])(
+    'maps the database failure %s to 503 dependency-unavailable with Retry-After 5',
+    async (path) => {
+      const res = await fetch(`${base}/${path}`);
+      const text = await res.text();
+      const body = JSON.parse(text) as { type: string };
 
-    expect(res.status).toBe(503);
-    expect(res.headers.get('retry-after')).toBe('5');
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(res.headers.get('etag')).toBeNull();
-    expect(res.headers.get('content-type')).toBe(
-      'application/problem+json; charset=utf-8',
-    );
-    expectValid('Problem', body);
-    expect(body.type).toMatch(/\/dependency-unavailable$/);
-    for (const leak of [HOST_SECRET, 'ECONNREFUSED', '57P03', 'stack', 'pw']) {
-      expect(text).not.toContain(leak);
-    }
-    expect(error).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(503);
+      expect(res.headers.get('retry-after')).toBe('5');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('etag')).toBeNull();
+      expect(res.headers.get('content-type')).toBe(
+        'application/problem+json; charset=utf-8',
+      );
+      expectValid('Problem', body);
+      expect(body.type).toMatch(/\/dependency-unavailable$/);
+      for (const leak of [
+        HOST_SECRET,
+        'ECONNREFUSED',
+        '57P03',
+        'stack',
+        'pw',
+      ]) {
+        expect(text).not.toContain(leak);
+      }
+      expect(error).not.toHaveBeenCalled();
+    },
+  );
 
   it('logs the unavailable database as a redacted warn summary', async () => {
     await fetch(`${base}/pg-down`);

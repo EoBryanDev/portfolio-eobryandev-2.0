@@ -47,17 +47,12 @@ describe('isDatabaseUnavailable', () => {
     ).toBe(true);
   });
 
-  it.each([
-    '23505',
-    '42P01',
-    '40001',
-    '22P02',
-    '57000',
-    'ENOENT',
-    '5300',
-  ])('is false for code %s', (code) => {
-    expect(isDatabaseUnavailable(withCode(code))).toBe(false);
-  });
+  it.each(['23505', '42P01', '40001', '22P02', '57000', 'ENOENT', '5300'])(
+    'is false for code %s',
+    (code) => {
+      expect(isDatabaseUnavailable(withCode(code))).toBe(false);
+    },
+  );
 
   it.each([
     new Error('boom'),
