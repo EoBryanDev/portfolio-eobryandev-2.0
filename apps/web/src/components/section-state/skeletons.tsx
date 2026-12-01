@@ -1,4 +1,5 @@
 import type React from 'react';
+import { CAREER_COPY, PROJECTS_COPY, TECH_STACK_COPY } from '../section-copy';
 
 const BLOCK = 'rounded-md bg-white/5 motion-safe:animate-pulse';
 const GLASS = 'rounded-2xl border border-white/10 bg-white/3 backdrop-blur-md';
@@ -52,9 +53,13 @@ export function TechStackSkeleton(): React.JSX.Element {
       className="mt-24 border-t border-white/10 py-24"
     >
       <div className="container mx-auto max-w-5xl px-6">
-        <div className="mb-16 flex flex-col gap-4 text-center md:text-left">
-          <Block className="h-9 w-3/4 md:h-10" />
-          <Block className="h-5 w-full max-w-2xl" />
+        <div className="mb-16 text-center md:text-left">
+          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
+            {TECH_STACK_COPY.title}
+          </h2>
+          <p className="text-neutral-400 max-w-2xl text-base">
+            {TECH_STACK_COPY.intro}
+          </p>
         </div>
         <div className="flex flex-col gap-6">
           {[0, 1, 2].map((i) => (
@@ -83,9 +88,13 @@ export function CareerSkeleton(): React.JSX.Element {
       className="border-t border-white/10 py-24"
     >
       <div className="container mx-auto max-w-5xl px-6">
-        <div className="mb-20 flex flex-col items-center gap-4">
-          <Block className="h-9 w-2/3 md:h-10" />
-          <Block className="h-5 w-full max-w-2xl" />
+        <div className="mb-20 text-center">
+          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
+            {CAREER_COPY.title}
+          </h2>
+          <p className="text-neutral-400 max-w-2xl mx-auto text-base">
+            {CAREER_COPY.intro}
+          </p>
         </div>
         <div className="relative">
           <div className="absolute bottom-0 left-6 top-0 w-0.5 -translate-x-1/2 bg-white/10 md:left-1/2" />
@@ -125,9 +134,13 @@ export function ProjectsSkeleton(): React.JSX.Element {
       className="border-t border-white/10 py-24"
     >
       <div className="container mx-auto max-w-6xl px-6">
-        <div className="mb-16 flex flex-col gap-4">
-          <Block className="h-9 w-1/2 md:h-10" />
-          <Block className="h-5 w-full max-w-xl" />
+        <div className="mb-16">
+          <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
+            {PROJECTS_COPY.title}
+          </h2>
+          <p className="text-neutral-400 max-w-xl text-base">
+            {PROJECTS_COPY.intro}
+          </p>
         </div>
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (

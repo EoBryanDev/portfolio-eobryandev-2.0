@@ -88,6 +88,12 @@ export function Hero({ content }: IHeroProps) {
           />
         </svg>
       </div>
+      {/* Single polite live region for any unavailable hero field (ui-notes §3) */}
+      <p role="status" className="sr-only">
+        {location && role && education
+          ? ''
+          : 'Algumas informações da apresentação estão indisponíveis no momento.'}
+      </p>
       {/* Left Content (Badge + Title) */}
       <div className="absolute top-28 md:top-[25%] left-4 md:left-12 z-30 flex flex-col gap-6 pointer-events-none">
         {/* Location Badge */}
@@ -127,7 +133,7 @@ export function Hero({ content }: IHeroProps) {
               ))
             ) : (
               <span className="block min-h-[1.8em] text-base font-normal normal-case tracking-normal">
-                <InlineUnavailable label="Cargo indisponível no momento" />
+                <InlineUnavailable label="Informação indisponível" />
               </span>
             )}
           </div>

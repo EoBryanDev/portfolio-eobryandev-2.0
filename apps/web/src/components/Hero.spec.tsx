@@ -47,7 +47,8 @@ describe('Hero', () => {
         content={{ status: 'ok', data: { ...HERO_BUILT_IN, education: null } }}
       />,
     );
-    expect(screen.getByRole('status').textContent).toMatch(/Indispon/);
+    expect(screen.getByRole('status').textContent).toMatch(/indispon/);
+    expect(screen.getByText('Indisponível no momento')).toBeDefined();
     expect(screen.getByText('Itu, São Paulo, Brasil.')).toBeDefined();
   });
 
@@ -65,7 +66,7 @@ describe('Hero', () => {
     render(
       <Hero content={{ status: 'ok', data: { ...HERO_BUILT_IN, role: '' } }} />,
     );
-    expect(screen.getByText('Cargo indisponível no momento')).toBeDefined();
+    expect(screen.getByText('Informação indisponível')).toBeDefined();
   });
 
   it('hides the portrait when null but keeps the section', () => {
@@ -80,7 +81,7 @@ describe('Hero', () => {
 
   it('renders every field unavailable', () => {
     const { container } = render(<Hero content={{ status: 'unavailable' }} />);
-    expect(screen.getAllByRole('status')).toHaveLength(3);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(container.querySelector('.animate-ping')).toBeNull();
     expect(screen.queryByAltText('Mauricio Bryan')).toBeNull();
   });

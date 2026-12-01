@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Briefcase, GraduationCap } from 'lucide-react';
 import type React from 'react';
 import { useRef } from 'react';
+import { CAREER_COPY } from './section-copy';
 import { SectionUnavailable } from './section-state';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -109,11 +110,10 @@ export function CareerTimeline({
       <div className="container mx-auto px-6 max-w-5xl">
         <div className="text-center mb-20">
           <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
-            Trajetória Profissional &amp; Educação
+            {CAREER_COPY.title}
           </h2>
           <p className="text-neutral-400 max-w-2xl mx-auto text-base">
-            Uma jornada cronológica através de experiências de alto impacto no
-            desenvolvimento de software e conquistas fundamentais na academia.
+            {CAREER_COPY.intro}
           </p>
         </div>
 
