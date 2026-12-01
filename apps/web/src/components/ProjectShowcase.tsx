@@ -10,6 +10,7 @@ import type React from 'react';
 import { useRef } from 'react';
 import { FaGithub } from 'react-icons/fa';
 import { ProjectImage } from './ProjectImage';
+import { PROJECTS_COPY } from './section-copy';
 import { SectionUnavailable } from './section-state';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -85,12 +86,10 @@ export function ProjectShowcase({
         <div className="projects-header flex flex-col md:flex-row md:items-end justify-between gap-6 mb-16">
           <div>
             <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
-              Projetos em Destaque
+              {PROJECTS_COPY.title}
             </h2>
             <p className="text-neutral-400 max-w-xl text-base">
-              Um catálogo curado de sistemas escaláveis, soluções complexas de
-              engenharia de UI e arquiteturas distribuídas construídas com
-              rigorosos padrões estéticos.
+              {PROJECTS_COPY.intro}
             </p>
           </div>
           <Link

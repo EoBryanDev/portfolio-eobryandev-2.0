@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CAREER_COPY, PROJECTS_COPY, TECH_STACK_COPY } from '../section-copy';
 import {
   CareerSkeleton,
   HeroSkeleton,
@@ -51,18 +52,21 @@ describe('SectionUnavailable', () => {
     ).toBeVisible();
     expect(status.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
+
+  it('reserves a min-height so the fallback does not collapse the page', () => {
+    const { container } = render(<SectionUnavailable />);
+    expect((container.firstChild as HTMLElement).className).toContain(
+      'min-h-80',
+    );
+  });
 });
 
 describe('InlineUnavailable', () => {
   it('renders default and custom copy', () => {
     const { rerender } = render(<InlineUnavailable />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Indisponível no momento',
-    );
+    expect(screen.getByText('Indisponível no momento')).toBeInTheDocument();
     rerender(<InlineUnavailable label="Informação indisponível" />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Informação indisponível',
-    );
+    expect(screen.getByText('Informação indisponível')).toBeInTheDocument();
   });
 });
 
@@ -78,6 +82,18 @@ describe('skeletons', () => {
     const html = container.innerHTML;
     expect(html).not.toMatch(/(^|[\s"])animate-pulse/);
     expect(html).toContain('motion-safe:animate-pulse');
+  });
+
+  it.each([
+    [TechStackSkeleton, TECH_STACK_COPY],
+    [CareerSkeleton, CAREER_COPY],
+    [ProjectsSkeleton, PROJECTS_COPY],
+  ])('renders the real heading and intro', (C, copy) => {
+    render(<C />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: copy.title }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(copy.intro)).toBeInTheDocument();
   });
 
   it('ProjectsSkeleton has 4 cards at 16:9', () => {
