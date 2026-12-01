@@ -26,9 +26,7 @@ describe('CareerTimeline', () => {
       screen.getByText('Técnico em Desenvolvimento Web Full Stack'),
     ).toBeDefined();
     expect(screen.getByText('Senior Sistemas (Senior Mega)')).toBeDefined();
-    expect(
-      screen.getByText('Universidade Cruzeiro do Sul'),
-    ).toBeDefined();
+    expect(screen.getByText('Universidade Cruzeiro do Sul')).toBeDefined();
     // endDate null: the API period text is shown as is
     expect(BUILT_IN_CAREER.entries[0]?.endDate).toBeNull();
     expect(screen.getByText('Dez 2022 - Atualmente')).toBeDefined();
