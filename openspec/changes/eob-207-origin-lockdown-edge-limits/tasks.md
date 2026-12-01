@@ -11,4 +11,4 @@
 - [ ] 4.1 EOB-258: The Terraform apply NEEDS THE `infra` GATE (recorded approval, valid 4 h, recorded by the orchestrator after the user's yes) and a QUIET WINDOW; show the plan to the user first. Post-apply checks: curl 200 via Cloudflare for the portfolio, palpitai, argo and grafana hostnames; direct 80/443 to the LB IP and node IPs from outside Cloudflare refused or timing out; SSH 22 still works; the `10.0.0.0/16` rule kept; OCI LB backend health OK; node-to-node traffic OK. Rollback: `git revert` of the infra commit, then apply again (infra gate). Repo: eobryandev-infra.
 
 ## 5. Security evidence (repos: portfolio-eobryandev-2.0 and Linear)
-- [ ] 5.1 EOB-259: Collect Cybersec gate evidence (plan review, post-apply check output, threat model residual risk update) and request the verdict. Repo: portfolio-eobryandev-2.0 (docs) and Linear.
+- [x] 5.1 EOB-259: Collect Cybersec gate evidence (plan review, post-apply check output, threat model residual risk update) and request the verdict. Repo: portfolio-eobryandev-2.0 (docs) and Linear.
