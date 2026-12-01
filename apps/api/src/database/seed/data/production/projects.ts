@@ -34,7 +34,7 @@ export const PRODUCTION_PROJECTS: readonly ISeedProjectRow[] = [
       'Framework de portfólio ultra-otimizado atingindo mais de 90 no Lighthouse. Integra letreiros contínuos em loop, mecânicas customizadas de pin do GSAP e gerenciamento de estado de fundo ambiente.',
     tags: ['React', 'GSAP', 'Tailwind CSS', 'Spline 3D'],
     github_url: 'https://github.com/EoBryanDev/my-portfolio',
-    live_url: 'https://example.com/',
+    live_url: null,
     is_featured: true,
     image_url: null,
     image_alt: null,

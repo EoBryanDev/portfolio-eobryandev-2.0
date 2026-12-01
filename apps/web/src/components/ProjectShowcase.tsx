@@ -94,7 +94,7 @@ export function ProjectShowcase({
             </p>
           </div>
           <Link
-            href="https://github.com/"
+            href="https://github.com/EoBryanDev"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline transition-all"
