@@ -27,7 +27,11 @@ test.describe('story mobile (ephemeral)', () => {
     const story = page.locator('#story');
     await expect(story).toHaveAttribute('data-motion', 'on');
     const bar = page.locator('#story .story-progress');
-    await expect(bar).toBeVisible();
+    // scaleX(0) at the top gives a 0-width box, which Playwright calls hidden.
+    await expect(bar).toBeAttached();
+    expect(await bar.evaluate((el) => getComputedStyle(el).display)).toBe(
+      'block',
+    );
     const box = await bar.evaluate((el) => {
       const r = el.getBoundingClientRect();
       return { w: r.width, h: r.height };

@@ -17,7 +17,8 @@ test.describe('story reduced motion (ephemeral)', () => {
     const story = page.locator('#story');
     await expect(story).toHaveCount(1);
     await expect(story).not.toHaveAttribute('data-motion', /.*/);
-    await expect(page.locator('.pin-spacer')).toHaveCount(0);
+    // PersonaWords pins elsewhere on the page: only #story must not be pinned.
+    await expect(page.locator('.pin-spacer:has(#story)')).toHaveCount(0);
 
     const items = page.locator('#story .story-passage');
     await expect(items).toHaveCount(3);

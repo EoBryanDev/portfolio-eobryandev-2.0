@@ -131,7 +131,7 @@ export function StorySection({
       ref={containerRef}
       id="story"
       aria-labelledby="story-heading"
-      className="group/story relative border-t border-white/10 py-12 group-data-[motion=on]/story:py-0"
+      className="group/story relative border-t border-white/10 py-12 data-[motion=on]:py-0"
     >
       <h2 id="story-heading" className="sr-only">
         Minha história
