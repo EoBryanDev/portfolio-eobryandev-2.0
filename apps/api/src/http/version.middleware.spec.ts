@@ -86,14 +86,13 @@ describe('versionMiddleware', () => {
     expect(set['Content-Type']).toBe('application/problem+json; charset=utf-8');
   });
 
-  it.each([
-    '/healthz',
-    '/readyz',
-    '/healthz?a=1',
-  ])('skips %s even with a bad version', (url) => {
-    const { next, set, res } = run(url, '99');
-    expect(next).toHaveBeenCalled();
-    expect(set['X-API-Version']).toBeUndefined();
-    expect(res.vary).not.toHaveBeenCalled();
-  });
+  it.each(['/healthz', '/readyz', '/healthz?a=1'])(
+    'skips %s even with a bad version',
+    (url) => {
+      const { next, set, res } = run(url, '99');
+      expect(next).toHaveBeenCalled();
+      expect(set['X-API-Version']).toBeUndefined();
+      expect(res.vary).not.toHaveBeenCalled();
+    },
+  );
 });

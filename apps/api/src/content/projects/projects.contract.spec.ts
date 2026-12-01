@@ -113,19 +113,28 @@ describe('GET /projects contract', () => {
     ['ECONNREFUSED', 'connect ECONNREFUSED 10.1.2.3:5432'],
     ['57P03', 'the database system is starting up host=db.internal'],
     [undefined, 'timeout exceeded when trying to connect'],
-  ])('503 safe problem when the repository fails (%s)', async (code, message) => {
-    findAll = async () => {
-      throw Object.assign(new Error(message), code ? { code } : {});
-    };
-    const res = await fetch(`${base}/projects`);
-    const text = await res.text();
+  ])(
+    '503 safe problem when the repository fails (%s)',
+    async (code, message) => {
+      findAll = async () => {
+        throw Object.assign(new Error(message), code ? { code } : {});
+      };
+      const res = await fetch(`${base}/projects`);
+      const text = await res.text();
 
-    expect(res.status).toBe(503);
-    expect(res.headers.get('retry-after')).toBe('5');
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expectValid('Problem', JSON.parse(text));
-    for (const leak of ['10.1.2.3', '5432', 'db.internal', '57P03', 'stack']) {
-      expect(text).not.toContain(leak);
-    }
-  });
+      expect(res.status).toBe(503);
+      expect(res.headers.get('retry-after')).toBe('5');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expectValid('Problem', JSON.parse(text));
+      for (const leak of [
+        '10.1.2.3',
+        '5432',
+        'db.internal',
+        '57P03',
+        'stack',
+      ]) {
+        expect(text).not.toContain(leak);
+      }
+    },
+  );
 });

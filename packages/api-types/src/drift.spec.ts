@@ -78,20 +78,23 @@ function reachable(): Set<string> {
 }
 
 describe('SCHEMA_KEYS vs docs/api/openapi.yaml', () => {
-  it.each(
-    Object.entries(SCHEMA_KEYS),
-  )('%s: properties, required, nullability', (name, keys) => {
-    const schema = schemas[name] as IOpenApiSchema;
-    const properties = schema.properties ?? {};
-    expect([...keys.properties].sort()).toEqual(Object.keys(properties).sort());
-    expect([...keys.required].sort()).toEqual(
-      [...(schema.required ?? [])].sort(),
-    );
-    const nullable = Object.entries(properties)
-      .filter(([, property]) => isNullable(property))
-      .map(([key]) => key);
-    expect([...keys.nullable].sort()).toEqual(nullable.sort());
-  });
+  it.each(Object.entries(SCHEMA_KEYS))(
+    '%s: properties, required, nullability',
+    (name, keys) => {
+      const schema = schemas[name] as IOpenApiSchema;
+      const properties = schema.properties ?? {};
+      expect([...keys.properties].sort()).toEqual(
+        Object.keys(properties).sort(),
+      );
+      expect([...keys.required].sort()).toEqual(
+        [...(schema.required ?? [])].sort(),
+      );
+      const nullable = Object.entries(properties)
+        .filter(([, property]) => isNullable(property))
+        .map(([key]) => key);
+      expect([...keys.nullable].sort()).toEqual(nullable.sort());
+    },
+  );
 
   it.each(Object.entries(SCHEMA_ENUMS))('enum %s matches', (name, values) => {
     expect([...values]).toEqual((schemas[name] as IOpenApiSchema).enum);
@@ -161,13 +164,14 @@ describe.each(Object.keys(parsers))('%s fixtures and mutations', (name) => {
   const validate = validator(name);
   const parser = parsers[name] as (input: unknown) => unknown;
 
-  it.each(
-    sets,
-  )('accepts the %s fixture (Ajv and parser)', (_profile, fixtures) => {
-    const fixture = fixtures[fixtureKey[name] as keyof typeof fixtures];
-    expect(validate(fixture)).toBe(true);
-    expect(parser(fixture)).toEqual(fixture);
-  });
+  it.each(sets)(
+    'accepts the %s fixture (Ajv and parser)',
+    (_profile, fixtures) => {
+      const fixture = fixtures[fixtureKey[name] as keyof typeof fixtures];
+      expect(validate(fixture)).toBe(true);
+      expect(parser(fixture)).toEqual(fixture);
+    },
+  );
 
   it('rejects, in Ajv and the parser, every missing key and every extra key', () => {
     const base = CI_FIXTURES[fixtureKey[name] as keyof typeof CI_FIXTURES];
@@ -240,12 +244,13 @@ describe('enum and URL mutations', () => {
     return copy;
   }
 
-  it.each(
-    cases,
-  )('%s mutation is rejected by Ajv and the parser', (name, mutated) => {
-    expect(validator(name)(mutated)).toBe(false);
-    expect(() =>
-      (parsers[name] as (input: unknown) => unknown)(mutated),
-    ).toThrow();
-  });
+  it.each(cases)(
+    '%s mutation is rejected by Ajv and the parser',
+    (name, mutated) => {
+      expect(validator(name)(mutated)).toBe(false);
+      expect(() =>
+        (parsers[name] as (input: unknown) => unknown)(mutated),
+      ).toThrow();
+    },
+  );
 });

@@ -228,21 +228,21 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
       expect(res.headers.allow).toBeUndefined();
     });
 
-    it.each([
-      'GET',
-      'HEAD',
-    ])('%s on unknown paths is a 404 problem, not 405', async (method) => {
-      const res = await send(method, '/nope/x');
-      expect(res.status).toBe(404);
-      expect(res.headers.allow).toBeUndefined();
-      expect(res.headers['content-type']).toBe(PROBLEM_CT);
-      if (method === 'GET') {
-        const body = JSON.parse(res.body);
-        expectValid('Problem', body);
-        expect(body.status).toBe(404);
-        expect(body.requestId).toBe(res.headers['x-request-id']);
-      }
-    });
+    it.each(['GET', 'HEAD'])(
+      '%s on unknown paths is a 404 problem, not 405',
+      async (method) => {
+        const res = await send(method, '/nope/x');
+        expect(res.status).toBe(404);
+        expect(res.headers.allow).toBeUndefined();
+        expect(res.headers['content-type']).toBe(PROBLEM_CT);
+        if (method === 'GET') {
+          const body = JSON.parse(res.body);
+          expectValid('Problem', body);
+          expect(body.status).toBe(404);
+          expect(body.requestId).toBe(res.headers['x-request-id']);
+        }
+      },
+    );
 
     it('GET with an unsupported X-API-Version is 400 (non-health), health ignores it', async () => {
       const bad = await send('GET', '/hero', { 'x-api-version': '2' });

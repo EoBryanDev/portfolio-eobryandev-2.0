@@ -105,25 +105,28 @@ describe('GET /hero contract', () => {
     ['ECONNREFUSED', 'connect ECONNREFUSED 10.1.2.3:5432'],
     ['57P03', 'the database system is starting up'],
     [undefined, 'timeout exceeded when trying to connect'],
-  ])('503 on database outage (%s) without leaking details', async (code, message) => {
-    current = async () => {
-      throw Object.assign(new Error(message), code ? { code } : {});
-    };
-    const res = await fetch(`${base}/hero`);
-    const text = await res.text();
+  ])(
+    '503 on database outage (%s) without leaking details',
+    async (code, message) => {
+      current = async () => {
+        throw Object.assign(new Error(message), code ? { code } : {});
+      };
+      const res = await fetch(`${base}/hero`);
+      const text = await res.text();
 
-    expect(res.status).toBe(503);
-    expect(res.headers.get('retry-after')).toBe('5');
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expectValid('Problem', JSON.parse(text));
-    for (const secret of [
-      '10.1.2.3',
-      '5432',
-      'ECONNREFUSED',
-      '57P03',
-      'stack',
-    ]) {
-      expect(text).not.toContain(secret);
-    }
-  });
+      expect(res.status).toBe(503);
+      expect(res.headers.get('retry-after')).toBe('5');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expectValid('Problem', JSON.parse(text));
+      for (const secret of [
+        '10.1.2.3',
+        '5432',
+        'ECONNREFUSED',
+        '57P03',
+        'stack',
+      ]) {
+        expect(text).not.toContain(secret);
+      }
+    },
+  );
 });

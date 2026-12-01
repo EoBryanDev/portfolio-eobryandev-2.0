@@ -58,36 +58,31 @@ describe('read-only methods', () => {
     });
   }
 
-  it.each([
-    'POST',
-    'PUT',
-    'PATCH',
-    'DELETE',
-    'TRACE',
-    'PURGE',
-    'PROPFIND',
-  ])('%s returns 405 problem with Allow on /healthz, / and unknown paths', async (method) => {
-    for (const path of ['/healthz', '/', '/nope/x?a=1']) {
-      const res = await send(method, path);
-      expect(res.status).toBe(405);
-      expect(res.headers.allow).toBe('GET, HEAD, OPTIONS');
-      expect(res.headers['content-type']).toBe(
-        'application/problem+json; charset=utf-8',
-      );
-      expect(res.headers['x-request-id']).toBeTruthy();
-      expect(res.headers['access-control-allow-origin']).toBeUndefined();
-      if (method !== 'HEAD') {
-        const body = JSON.parse(res.body);
-        expect(body.type).toBe(
-          'https://eobryandev.synit.top/problems/method-not-allowed',
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'TRACE', 'PURGE', 'PROPFIND'])(
+    '%s returns 405 problem with Allow on /healthz, / and unknown paths',
+    async (method) => {
+      for (const path of ['/healthz', '/', '/nope/x?a=1']) {
+        const res = await send(method, path);
+        expect(res.status).toBe(405);
+        expect(res.headers.allow).toBe('GET, HEAD, OPTIONS');
+        expect(res.headers['content-type']).toBe(
+          'application/problem+json; charset=utf-8',
         );
-        expect(body.status).toBe(405);
-        expect(body.detail).toBe('This API is read-only.');
-        expect(body.instance).toBe(path.split('?')[0]);
-        expect(body.requestId).toBe(res.headers['x-request-id']);
+        expect(res.headers['x-request-id']).toBeTruthy();
+        expect(res.headers['access-control-allow-origin']).toBeUndefined();
+        if (method !== 'HEAD') {
+          const body = JSON.parse(res.body);
+          expect(body.type).toBe(
+            'https://eobryandev.synit.top/problems/method-not-allowed',
+          );
+          expect(body.status).toBe(405);
+          expect(body.detail).toBe('This API is read-only.');
+          expect(body.instance).toBe(path.split('?')[0]);
+          expect(body.requestId).toBe(res.headers['x-request-id']);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('rejects a POST with a body without reading it', async () => {
     const res = await send(

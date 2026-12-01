@@ -177,19 +177,20 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
     ['ci', ciSeed],
   ];
 
-  it.each(
-    PROFILES,
-  )('real %s data: seeds, then a second run changes nothing (updated_at untouched)', async (profile, data) => {
-    const ctx = { profile, assetsBaseUrl: CTX.assetsBaseUrl };
-    const first = await runSeed(db, data, ctx);
-    expect(first.reduce((n, c) => n + c.inserted, 0)).toBeGreaterThan(0);
-    const before = await dump(db); // t::text includes created_at / updated_at
-    const second = await runSeed(db, data, ctx);
-    expect(second.every((c) => c.inserted + c.updated + c.deleted === 0)).toBe(
-      true,
-    );
-    expect(await dump(db)).toBe(before);
-  });
+  it.each(PROFILES)(
+    'real %s data: seeds, then a second run changes nothing (updated_at untouched)',
+    async (profile, data) => {
+      const ctx = { profile, assetsBaseUrl: CTX.assetsBaseUrl };
+      const first = await runSeed(db, data, ctx);
+      expect(first.reduce((n, c) => n + c.inserted, 0)).toBeGreaterThan(0);
+      const before = await dump(db); // t::text includes created_at / updated_at
+      const second = await runSeed(db, data, ctx);
+      expect(
+        second.every((c) => c.inserted + c.updated + c.deleted === 0),
+      ).toBe(true);
+      expect(await dump(db)).toBe(before);
+    },
+  );
 
   it('switching from the ci profile to production deletes the stale dev- passages', async () => {
     await runSeed(db, ciSeed, {

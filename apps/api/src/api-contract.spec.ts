@@ -117,62 +117,54 @@ describe('API contract (production configureApp chain)', () => {
       }
     });
 
-    it.each([
-      '2',
-      '1.1',
-      '0',
-      '99',
-    ])('rejects unsupported version %s with UnsupportedApiVersion', async (value) => {
-      const res = await fetch(`${base}/hero`, {
-        headers: { 'X-API-Version': value },
-      });
-      const text = await res.text();
-      const body = JSON.parse(text) as Json;
+    it.each(['2', '1.1', '0', '99'])(
+      'rejects unsupported version %s with UnsupportedApiVersion',
+      async (value) => {
+        const res = await fetch(`${base}/hero`, {
+          headers: { 'X-API-Version': value },
+        });
+        const text = await res.text();
+        const body = JSON.parse(text) as Json;
 
-      expect(res.status).toBe(400);
-      expect(res.headers.get('content-type')).toBe(
-        'application/problem+json; charset=utf-8',
-      );
-      expectValid('Problem', body);
-      expect(body.type).toBe(`${PROBLEM_TYPE_BASE}/unsupported-api-version`);
-      expect(body.supportedVersions).toEqual(['1']);
-      expect(res.headers.get('vary')).toContain('X-API-Version');
-      expect(text).not.toContain(`"${value}"`);
-      expectBaseHeaders(res);
-    });
+        expect(res.status).toBe(400);
+        expect(res.headers.get('content-type')).toBe(
+          'application/problem+json; charset=utf-8',
+        );
+        expectValid('Problem', body);
+        expect(body.type).toBe(`${PROBLEM_TYPE_BASE}/unsupported-api-version`);
+        expect(body.supportedVersions).toEqual(['1']);
+        expect(res.headers.get('vary')).toContain('X-API-Version');
+        expect(text).not.toContain(`"${value}"`);
+        expectBaseHeaders(res);
+      },
+    );
 
-    it.each([
-      '<script>',
-      'abc',
-      '1.',
-      '1.0.0',
-      '-1',
-      '1000',
-      '',
-      '1 ',
-    ])('rejects malformed version %j without echoing it', async (value) => {
-      const res = await fetch(`${base}/probe`, {
-        headers: { 'X-API-Version': value },
-      });
-      const text = await res.text();
+    it.each(['<script>', 'abc', '1.', '1.0.0', '-1', '1000', '', '1 '])(
+      'rejects malformed version %j without echoing it',
+      async (value) => {
+        const res = await fetch(`${base}/probe`, {
+          headers: { 'X-API-Version': value },
+        });
+        const text = await res.text();
 
-      // fetch trims trailing/leading whitespace, so "1 " may arrive as "1"
-      if (value.trim() === '1') {
-        expect(res.status).toBe(200);
-        return;
-      }
-      expect(res.status).toBe(400);
-      const body = JSON.parse(text) as Json;
-      expectValid('Problem', body);
-      expect(body.type).toBe(`${PROBLEM_TYPE_BASE}/unsupported-api-version`);
-      expect(body.supportedVersions).toEqual(['1']);
-      if (value.length > 0) {
-        // requestId is a random UUID: it can contain short values such as "-1" by chance,
-        // so the "not echoed" check ignores it.
-        const { requestId: _requestId, ...echoed } = body;
-        expect(JSON.stringify(echoed)).not.toContain(value);
-      }
-    });
+        // fetch trims trailing/leading whitespace, so "1 " may arrive as "1"
+        if (value.trim() === '1') {
+          expect(res.status).toBe(200);
+          return;
+        }
+        expect(res.status).toBe(400);
+        const body = JSON.parse(text) as Json;
+        expectValid('Problem', body);
+        expect(body.type).toBe(`${PROBLEM_TYPE_BASE}/unsupported-api-version`);
+        expect(body.supportedVersions).toEqual(['1']);
+        if (value.length > 0) {
+          // requestId is a random UUID: it can contain short values such as "-1" by chance,
+          // so the "not echoed" check ignores it.
+          const { requestId: _requestId, ...echoed } = body;
+          expect(JSON.stringify(echoed)).not.toContain(value);
+        }
+      },
+    );
 
     it('skips the version check on health paths (never 400, no X-API-Version)', async () => {
       for (const path of ['/healthz', '/readyz', '/healthz?x=1']) {
