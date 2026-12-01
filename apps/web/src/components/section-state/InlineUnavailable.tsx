@@ -11,9 +11,5 @@ export function InlineUnavailable({
   children,
   label = 'Indisponível no momento',
 }: IInlineUnavailableProps): React.JSX.Element {
-  return (
-    <span role="status" className="text-sm text-neutral-400">
-      {children ?? label}
-    </span>
-  );
+  return <span className="text-sm text-neutral-400">{children ?? label}</span>;
 }
