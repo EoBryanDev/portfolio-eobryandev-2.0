@@ -23,7 +23,7 @@ const PROJECTS = [
   },
   {
     title: 'CyberAesthetic Portfolio Engine',
-    live: 'https://example.com/',
+    live: null,
     github: 'https://github.com/EoBryanDev/my-portfolio',
   },
   {
