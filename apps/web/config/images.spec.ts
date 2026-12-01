@@ -20,6 +20,16 @@ describe('buildImagesConfig (SR-IMG-1..4)', () => {
     expect(cfg).not.toHaveProperty('domains');
   });
 
+  it('never widens the pattern to the bucket or host root', () => {
+    for (const v of [
+      'https://objectstorage.us-phoenix-1.oraclecloud.com/',
+      'https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/',
+    ]) {
+      expect(() => buildImagesConfig(v)).toThrow();
+    }
+    expect(cfg.remotePatterns?.[0]?.pathname).not.toBe('/**');
+  });
+
   it('hardens the optimizer', () => {
     expect(cfg.dangerouslyAllowSVG).toBe(false);
     expect(cfg.contentDispositionType).toBe('attachment');

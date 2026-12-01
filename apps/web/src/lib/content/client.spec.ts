@@ -74,6 +74,19 @@ describe('failures', () => {
     expect(err.kind).toBe('network');
   });
 
+  it('requests with redirect "error" and treats a 3xx response as a status error', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: `http://${HOST}/elsewhere` },
+      }),
+    );
+    const err = await failure(fetchContent('/hero', parse));
+    expect(err).toMatchObject({ kind: 'status', status: 302 });
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.redirect).toBe('error');
+  });
+
   it('maps a timeout', async () => {
     fetchMock.mockImplementation(
       (_u: URL, init: RequestInit) =>
@@ -107,6 +120,27 @@ describe('failures', () => {
     const err = await failure(fetchContent('/hero', parse));
     expect(err.kind).toBe('schema');
     expect(MAX_BODY_BYTES).toBe(262144);
+  });
+
+  it('accepts a body of exactly the cap and cancels the stream above it', async () => {
+    const pad = 'a'.repeat(MAX_BODY_BYTES - '{"ok":1,"p":""}'.length);
+    const exact = `{"ok":1,"p":"${pad}"}`;
+    expect(new TextEncoder().encode(exact).byteLength).toBe(MAX_BODY_BYTES);
+    fetchMock.mockResolvedValueOnce(new Response(exact, { status: 200 }));
+    await expect(fetchContent('/hero', parse)).resolves.toMatchObject({
+      ok: 1,
+    });
+
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        c.enqueue(new Uint8Array(MAX_BODY_BYTES + 1).fill(97));
+      },
+      cancel,
+    });
+    fetchMock.mockResolvedValueOnce(new Response(stream, { status: 200 }));
+    expect((await failure(fetchContent('/hero', parse))).kind).toBe('schema');
+    expect(cancel).toHaveBeenCalled();
   });
 
   it('rejects an oversized declared content-length', async () => {
