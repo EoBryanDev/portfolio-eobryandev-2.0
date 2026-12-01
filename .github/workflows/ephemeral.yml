@@ -83,6 +83,8 @@ jobs:
         with:
           context: baseline-src
           file: baseline-src/apps/web/Dockerfile
+          build-args: |
+            ASSETS_BASE_URL=https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
           platforms: linux/arm64
           load: true
           push: false
