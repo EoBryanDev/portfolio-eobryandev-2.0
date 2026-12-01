@@ -166,7 +166,7 @@ for (const vp of VIEWPORTS) {
       await projHeading.scrollIntoViewIfNeeded();
       await expect(projHeading).toBeVisible();
       const archive = page.getByRole('link', { name: 'Ver Arquivo Completo' });
-      await expect(archive).toHaveAttribute('href', 'https://github.com/');
+      await expect(archive).toHaveAttribute('href', 'https://github.com/EoBryanDev');
       await expect(archive).toHaveAttribute('target', '_blank');
       await expect(archive).toHaveAttribute('rel', /noopener/);
       for (const p of PROJECTS) {
