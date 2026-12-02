@@ -51,16 +51,12 @@ describe('ifNoneMatchMatches', () => {
     expect(ifNoneMatchMatches(header, etag)).toBe(true);
   });
 
-  it.each([
-    [undefined],
-    [''],
-    ['"abd"'],
-    ['abc'],
-    ['"abc'],
-    ['W/'],
-  ])('does not match %s', (header) => {
-    expect(ifNoneMatchMatches(header, etag)).toBe(false);
-  });
+  it.each([[undefined], [''], ['"abd"'], ['abc'], ['"abc'], ['W/']])(
+    'does not match %s',
+    (header) => {
+      expect(ifNoneMatchMatches(header, etag)).toBe(false);
+    },
+  );
 
   it('caps the header at 2048 characters', () => {
     const padding = `"${'x'.repeat(2048)}"`;

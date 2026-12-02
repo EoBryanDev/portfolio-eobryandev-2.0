@@ -24,5 +24,6 @@ object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';
 
 ## Consequences
 - `style-src 'self'` is strict, as decided. GSAP writes styles through the CSSOM (allowed under CSP), and no component uses React `style={{}}`. However, `next/image` renders a `style` attribute (`color:transparent`) on each `<img>`, which a strict `style-src` blocks. The effect is cosmetic: broken-image alt text may show. If report-only mode shows other style violations that change rendering, allowing `style-src-attr 'unsafe-inline'` is a new DECISION and is not assumed here.
+- Note 2026-12-01 (owner asked to clear the production console warnings): added `style-src-attr 'unsafe-inline'` (inline style attributes cannot execute script), `https://static.cloudflareinsights.com` in `script-src` and `https://cloudflareinsights.com` in `connect-src` (Cloudflare Web Analytics beacon injected at the edge). The unused Geist Mono preload was disabled (`preload: false`). Owner to confirm at the enforcement step.
 - No inline `<script>` from content: `dangerouslySetInnerHTML` is banned for API content (SR-WEB-2).
 - Revisit (nonce-based CSP) when an admin area or any user input is introduced.

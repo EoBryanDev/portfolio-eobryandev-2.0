@@ -88,33 +88,32 @@ describe.skipIf(!ADMIN_URL)(
 );
 
 describe.skipIf(!ADMIN_URL)('GET /career dates under time zones', () => {
-  it.each([
-    'UTC',
-    'America/Sao_Paulo',
-    'Pacific/Kiritimati',
-  ])('YYYY-MM independent of TZ %s', async (tz) => {
-    const previous = process.env.TZ;
-    process.env.TZ = tz;
-    const ctx = await startContentApp({
-      modules: [CareerModule],
-      seed: 'production',
-    });
-    try {
-      const body = (await (
-        await fetch(`${ctx.base}/career`)
-      ).json()) as ICareerV1Dto;
+  it.each(['UTC', 'America/Sao_Paulo', 'Pacific/Kiritimati'])(
+    'YYYY-MM independent of TZ %s',
+    async (tz) => {
+      const previous = process.env.TZ;
+      process.env.TZ = tz;
+      const ctx = await startContentApp({
+        modules: [CareerModule],
+        seed: 'production',
+      });
+      try {
+        const body = (await (
+          await fetch(`${ctx.base}/career`)
+        ).json()) as ICareerV1Dto;
 
-      expect(body.entries.map((e) => [e.startDate, e.endDate])).toEqual([
-        ['2022-12', null],
-        ['2022-01', '2025-12'],
-        ['2020-01', '2022-12'],
-      ]);
-    } finally {
-      await ctx.close();
-      if (previous === undefined) delete process.env.TZ;
-      else process.env.TZ = previous;
-    }
-  });
+        expect(body.entries.map((e) => [e.startDate, e.endDate])).toEqual([
+          ['2022-12', null],
+          ['2022-01', '2025-12'],
+          ['2020-01', '2022-12'],
+        ]);
+      } finally {
+        await ctx.close();
+        if (previous === undefined) delete process.env.TZ;
+        else process.env.TZ = previous;
+      }
+    },
+  );
 });
 
 describe('GET /career with the database down', () => {
