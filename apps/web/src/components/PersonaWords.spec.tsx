@@ -1,33 +1,38 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PersonaWords } from './PersonaWords';
 
 const h = vi.hoisted(() => ({
-  tl: { to: vi.fn(), addLabel: vi.fn() },
-  timeline: vi.fn(),
-  matchMedia: vi.fn(),
-  set: vi.fn(),
-  revert: vi.fn(),
   mmQuery: '',
+  mmCalls: 0,
+  revert: vi.fn(),
+  set: vi.fn(),
+  create: vi.fn(),
+  observe: vi.fn(),
+  tlTo: vi.fn(),
+  observerOpts: undefined as Record<string, unknown> | undefined,
+  stOpts: undefined as Record<string, unknown> | undefined,
+  scroll: vi.fn(),
 }));
 
 vi.mock('gsap', () => {
-  h.tl.to.mockReturnValue(h.tl);
-  h.tl.addLabel.mockReturnValue(h.tl);
-  h.timeline.mockReturnValue(h.tl);
-  h.matchMedia.mockReturnValue({
-    add: (q: string, fn: () => void) => {
-      h.mmQuery = q;
-      fn();
-    },
-    revert: h.revert,
-  });
+  const tl = { to: h.tlTo, fromTo: vi.fn() };
+  tl.to.mockReturnValue(tl);
+  tl.fromTo.mockReturnValue(tl);
   return {
     default: {
       registerPlugin: vi.fn(),
-      matchMedia: h.matchMedia,
+      matchMedia: () => ({
+        add: (q: string, fn: () => unknown) => {
+          h.mmQuery = q;
+          h.mmCalls++;
+          fn();
+        },
+        revert: h.revert,
+      }),
       set: h.set,
-      timeline: h.timeline,
+      timeline: () => tl,
+      delayedCall: vi.fn(),
       utils: {
         toArray: (selector: string) => document.querySelectorAll(selector),
       },
@@ -35,7 +40,34 @@ vi.mock('gsap', () => {
   };
 });
 
-vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
+vi.mock('gsap/ScrollTrigger', () => ({
+  ScrollTrigger: {
+    create: (opts: Record<string, unknown>) => {
+      h.stOpts = opts;
+      return {
+        start: 100,
+        end: 200,
+        isActive: false,
+        scroll: h.scroll,
+        kill: vi.fn(),
+      };
+    },
+  },
+}));
+
+vi.mock('gsap/Observer', () => ({
+  Observer: {
+    create: (opts: Record<string, unknown>) => {
+      h.observerOpts = opts;
+      return {
+        isEnabled: false,
+        enable: vi.fn(),
+        disable: vi.fn(),
+        kill: vi.fn(),
+      };
+    },
+  },
+}));
 
 vi.mock('@gsap/react', async () => {
   const { useEffect } = await import('react');
@@ -49,6 +81,10 @@ vi.mock('@gsap/react', async () => {
 vi.mock('./ParticleBackground', () => ({ ParticleBackground: () => null }));
 
 describe('PersonaWords Component', () => {
+  beforeEach(() => {
+    h.mmCalls = 0;
+  });
+
   it('renders without crashing', () => {
     render(<PersonaWords />);
 
@@ -74,21 +110,26 @@ describe('PersonaWords Component', () => {
   it('animates only under no-preference (reduced motion stays static)', () => {
     render(<PersonaWords />);
     expect(h.mmQuery).toBe('(prefers-reduced-motion: no-preference)');
+    expect(h.mmCalls).toBe(1);
   });
 
-  it('pins for words * 60% and snaps directionally to labels', () => {
+  it('pins with a fixed length and no scrub', () => {
     render(<PersonaWords />);
-    const cfg = h.timeline.mock.calls[0][0].scrollTrigger;
-    expect(cfg.pin).toBe(true);
-    expect(cfg.end).toBe('+=240%');
-    expect(cfg.snap.snapTo).toBe('labels');
-    expect(cfg.snap.directional).toBe(true);
-    expect(cfg.snap.duration.max).toBeLessThanOrEqual(0.5);
+    expect(h.stOpts?.pin).toBe(true);
+    expect(h.stOpts?.scrub).toBeUndefined();
+    expect(h.stOpts?.end).toBe('+=100');
   });
 
-  it('adds one label per word', () => {
+  it('steps by wheel via Observer with a gesture tolerance and preventDefault', () => {
     render(<PersonaWords />);
-    const labels = h.tl.addLabel.mock.calls.map((c) => c[0]);
-    expect(labels).toEqual(['word-0', 'word-1', 'word-2', 'word-3']);
+    expect(h.observerOpts?.type).toBe('wheel');
+    expect(h.observerOpts?.preventDefault).toBe(true);
+    expect(typeof h.observerOpts?.onUp).toBe('function');
+    expect(typeof h.observerOpts?.onDown).toBe('function');
+  });
+
+  it('keeps all words in the DOM for the static (reduced motion) list', () => {
+    render(<PersonaWords />);
+    expect(document.querySelectorAll('.persona-word')).toHaveLength(4);
   });
 });
