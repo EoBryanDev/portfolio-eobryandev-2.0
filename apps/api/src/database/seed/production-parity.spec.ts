@@ -9,7 +9,6 @@ import { seedData } from './data/production';
  * depend on web). The test fails when either side changes.
  */
 const BUILT_IN = resolve(__dirname, '../../../../web/src/content/built-in');
-const COMPONENTS = resolve(__dirname, '../../../../web/src/components');
 
 function source(dir: string, file: string): ts.SourceFile {
   const path = resolve(dir, file);
@@ -198,12 +197,5 @@ describe('production seed data parity with the web built-in content', () => {
     expect(edu.label).toBe(
       `${primary[0]?.field_of_study}, ${primary[0]?.institution_short} ${year}`,
     );
-  });
-
-  it('story: the site has no story passages yet, so production seeds none', () => {
-    expect(seedData.storyPassages).toHaveLength(0);
-    expect(
-      readFileSync(resolve(COMPONENTS, 'PersonaWords.tsx'), 'utf8'),
-    ).not.toMatch(/story-passage/i);
   });
 });

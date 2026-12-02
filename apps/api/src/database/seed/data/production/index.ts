@@ -2,7 +2,6 @@ import type { ISeedData } from '../../types';
 import { PRODUCTION_CAREER_ENTRIES } from './career-entries';
 import { PRODUCTION_PROFILES } from './profiles';
 import { PRODUCTION_PROJECTS } from './projects';
-import { PRODUCTION_STORY_PASSAGES } from './story-passages';
 import { PRODUCTION_TECH_CATEGORIES } from './tech-categories';
 import { PRODUCTION_TECH_SKILLS } from './tech-skills';
 
@@ -14,5 +13,4 @@ export const seedData: ISeedData = {
   techCategories: PRODUCTION_TECH_CATEGORIES,
   techSkills: PRODUCTION_TECH_SKILLS,
   projects: PRODUCTION_PROJECTS,
-  storyPassages: PRODUCTION_STORY_PASSAGES,
 };
