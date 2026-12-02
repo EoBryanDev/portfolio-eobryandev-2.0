@@ -121,6 +121,29 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
     });
   }
 
+  test.describe('loading already scrolled', () => {
+    for (const where of ['inside the section', 'past the section']) {
+      test(`reload ${where} does not throw`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto('/');
+        await page.waitForSelector('.persona-word', { state: 'attached' });
+        const y = await page.evaluate((w) => {
+          const s = document.querySelector('.persona-word')?.closest('section');
+          const top = (s?.getBoundingClientRect().top ?? 0) + window.scrollY;
+          return w === 'inside the section' ? top + 50 : top + 800;
+        }, where);
+        await page.evaluate((v) => window.scrollTo(0, v), y);
+        await page.waitForTimeout(500);
+        await page.reload();
+        await page.waitForSelector('.persona-word', { state: 'attached' });
+        await settle(page);
+        expect(errors).toEqual([]);
+        expect(await page.locator('.persona-word').count()).toBe(COUNT);
+      });
+    }
+  });
+
   test.describe('leaving the pinned range', () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
