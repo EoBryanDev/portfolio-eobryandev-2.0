@@ -48,7 +48,7 @@ async function tableExists(
 }
 
 describe.skipIf(!ADMIN_URL)(
-  'content migrations 0002-0007 (real Postgres 17)',
+  'content migrations 0002-0006 (real Postgres 17)',
   () => {
     let testDb: ITestDatabase;
     let owner: Kysely<IDatabase>;
@@ -566,51 +566,6 @@ describe.skipIf(!ADMIN_URL)(
             );
           }),
         ).rejects.toThrow(/projects_sort_order_unique/);
-      });
-    });
-
-    describe('0007-drop-story-passages (EOB-364)', () => {
-      const name = '0007-drop-story-passages';
-      const previous = '0006-story-passages';
-      const newMigrator = () =>
-        new Migrator({ db: owner, provider: new StaticMigrationProvider() });
-
-      it('up on an empty table drops it; down recreates it exactly as 0006', async () => {
-        expect(await tableExists(admin, 'story-passages')).toBe(false);
-        const migrator = newMigrator();
-        const down = await migrator.migrateTo(previous);
-        expect(down.error).toBeUndefined();
-        expect(await tableExists(admin, 'story-passages')).toBe(true);
-        const recreated = await introspect(admin, 'story-passages');
-        // 0006 up on a clean DB is the reference DDL
-        const down2 = await migrator.migrateTo('0005-projects');
-        expect(down2.error).toBeUndefined();
-        expect(await tableExists(admin, 'story-passages')).toBe(false);
-        const up6 = await migrator.migrateTo(previous);
-        expect(up6.error).toBeUndefined();
-        expect(await introspect(admin, 'story-passages')).toBe(recreated);
-        const up7 = await migrator.migrateTo(name);
-        expect(up7.error).toBeUndefined();
-        expect(await tableExists(admin, 'story-passages')).toBe(false);
-      });
-
-      it('aborts without dropping when the table has rows', async () => {
-        const migrator = newMigrator();
-        expect((await migrator.migrateTo(previous)).error).toBeUndefined();
-        await sql`INSERT INTO "story-passages" (slug, text, sort_order) VALUES ('p-1', 't', 1)`.execute(
-          owner,
-        );
-        const up = await migrator.migrateTo(name);
-        expect(String(up.error)).toMatch(/has 1 row/);
-        expect(await tableExists(admin, 'story-passages')).toBe(true);
-        const { rows } = await sql<{
-          n: string;
-        }>`SELECT count(*)::text AS n FROM "story-passages"`.execute(owner);
-        expect(rows[0]?.n).toBe('1');
-        const executed = await sql<{
-          name: string;
-        }>`SELECT name FROM kysely_migration`.execute(owner);
-        expect(executed.rows.map((r) => r.name)).not.toContain(name);
       });
     });
 

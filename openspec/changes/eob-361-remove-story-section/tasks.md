@@ -7,7 +7,7 @@ Existing cards EOB-283/284 (done) are superseded. `NEW-n` are cards the orchestr
 ## 2. API and database (backend, dba)
 
 - [x] NEW-2 Remove `apps/api/src/content/story-passages/**`, the module import in `app.module.ts`, seeds (production/development/ci), seed types/validate/seeders and their specs, `seed-fixtures.ts`, `read-only-matrix.spec.ts` and `app.integration.spec.ts` cases; `database.types.ts` entry
-- [x] NEW-3 (dba) Migration `0007-drop-story-passages` per D-361-2, registered in `migrations/index.ts`, `expected-migration.ts`, integration test (up with empty table, abort with rows, down recreates)
+- NEW-3 (dba) Migration `0007-drop-story-passages` moved to a follow-up card (EOB-367) per D-361-2; this change adds no migration.
 
 ## 3. Docs, specs, design (scribe/designer)
 
