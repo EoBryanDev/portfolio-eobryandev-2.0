@@ -51,5 +51,6 @@ publicHoistPattern:
   - '@types/react'
   - '@types/react-dom'
 
+# EOB-353: patched transitive dev-tool dependency (critical advisory GHSA-ghv9-86vm-4v8m)
 overrides:
   cross-spawn: ">=7.1.0"

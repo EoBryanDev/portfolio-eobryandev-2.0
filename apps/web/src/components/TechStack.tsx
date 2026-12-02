@@ -11,6 +11,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ChevronDown, ChevronUp, Layers, Terminal, Users } from 'lucide-react';
 import type React from 'react';
 import { useRef, useState } from 'react';
+import { TECH_STACK_COPY } from './section-copy';
 import { SectionUnavailable } from './section-state';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -100,11 +101,10 @@ export function TechStack({ content }: ITechStackProps): React.JSX.Element {
       <div className="container mx-auto px-6 max-w-5xl">
         <div className="tech-header text-center md:text-left mb-16">
           <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-4">
-            Stack Tecnológico &amp; Competências
+            {TECH_STACK_COPY.title}
           </h2>
           <p className="text-neutral-400 max-w-2xl text-base">
-            Uma visão abrangente das especialidades centrais em arquitetura
-            frontend, infraestrutura backend e processos essenciais.
+            {TECH_STACK_COPY.intro}
           </p>
         </div>
 

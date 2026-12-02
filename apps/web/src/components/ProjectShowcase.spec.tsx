@@ -57,7 +57,7 @@ describe('ProjectShowcase', () => {
       false,
     ]);
     expect(p[0].githubUrl).toBeNull();
-    expect(p[1].liveUrl).toBe('https://example.com/');
+    expect(p[1].liveUrl).toBeNull();
     expect(p.every((x) => x.image === null)).toBe(true);
   });
 

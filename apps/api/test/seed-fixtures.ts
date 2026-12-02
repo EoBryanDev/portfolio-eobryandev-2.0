@@ -111,7 +111,7 @@ export function makeSeedData(): ISeedData {
         description: 'Segundo',
         tags: [],
         github_url: null,
-        live_url: 'https://example.com/',
+        live_url: null,
         is_featured: false,
         image_url: null,
         image_alt: null,
