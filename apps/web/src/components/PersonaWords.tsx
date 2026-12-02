@@ -32,11 +32,22 @@ const pinLength = () => `+=${Math.max(window.innerHeight, 400)}`;
 const INPUT_WINDOW = 600;
 // After Home/End, never take over (smooth scrolling passes through the range).
 const JUMP_SUPPRESS = 1500;
+// Suppression is extended this long after the last scroll event of a jump.
+const JUMP_REST = 300;
 // Right after engaging, a still-running native smooth scroll is re-clamped.
 const REENGAGE_WINDOW = 300;
 // Y offset of words that are not the current one (above: -, below: +).
 const OFFSET_Y = 50;
 
+const SCROLL_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  ' ',
+]);
+// Safety margin (px) under one viewport for the overshoot clamp.
+const OVERSHOOT_MARGIN = 32;
 const NEXT_KEYS = new Set(['ArrowDown', 'PageDown', ' ']);
 const PREV_KEYS = new Set(['ArrowUp', 'PageUp']);
 
@@ -221,6 +232,9 @@ export function PersonaWords() {
 
         function engage(self: ScrollTrigger, dir: 1 | -1) {
           if (observer.isEnabled) return;
+          // ScrollTrigger's own enter callbacks also land here: a native jump
+          // (Home/End/anchor/focus) passing through the range must not stop.
+          if (performance.now() < noEngageUntil) return;
           const y = self.scroll();
           if (y < self.start || y > self.end) return;
           // Move 1px inside the range so the pin holds, then take over.
@@ -237,18 +251,34 @@ export function PersonaWords() {
         const noteInput = () => {
           lastInput = performance.now();
         };
+        // Only real scrolling counts: wheel, touchmove and scroll keys. Taps
+        // (touchstart/touchend), Tab and clicks do not.
         const noteKey = (e: KeyboardEvent) => {
           if (e.key === 'Home' || e.key === 'End') {
             noEngageUntil = performance.now() + JUMP_SUPPRESS;
-          } else if (!isInteractive(e.target)) {
+          } else if (SCROLL_KEYS.has(e.key) && !isInteractive(e.target)) {
             noteInput();
           }
         };
-        const inputEvents = ['wheel', 'touchstart', 'touchmove', 'touchend'];
+        // Anchor navigation, focus-driven scrolling (Tab) and hash changes
+        // are native jumps: never engage the pin because of them.
+        const suppress = () => {
+          lastInput = Number.NEGATIVE_INFINITY;
+          noEngageUntil = performance.now() + JUMP_SUPPRESS;
+        };
+        const onClick = (e: MouseEvent) => {
+          if (e.target instanceof Element && e.target.closest('a[href]')) {
+            suppress();
+          }
+        };
+        const inputEvents = ['wheel', 'touchmove'];
         for (const type of inputEvents) {
           window.addEventListener(type, noteInput, { passive: true });
         }
         window.addEventListener('keydown', noteKey, { passive: true });
+        window.addEventListener('click', onClick, { capture: true });
+        window.addEventListener('hashchange', suppress);
+        window.addEventListener('focusin', suppress);
 
         // The Observer is ON only while the scroll position is inside the
         // pinned range and OFF everywhere else (Home/End, Tab focus, anchors,
@@ -262,6 +292,12 @@ export function PersonaWords() {
           const prev = lastY;
           lastY = y;
           const now = performance.now();
+          // A native jump (Home/End/anchor/focus) with smooth scrolling keeps
+          // emitting scroll events for as long as it animates: stay
+          // suppressed until it has rested.
+          if (now < noEngageUntil) {
+            noEngageUntil = Math.max(noEngageUntil, now + JUMP_REST);
+          }
           const inRange = y >= trigger.start && y <= trigger.end;
           const userScrolling = now - lastInput < INPUT_WINDOW;
           if (observer.isEnabled) {
@@ -279,13 +315,15 @@ export function PersonaWords() {
           } else if (inRange) {
             engage(trigger, y >= (trigger.start + trigger.end) / 2 ? -1 : 1);
           } else if (userScrolling) {
-            const max = window.innerHeight;
+            // Strictly less than one viewport (with margin): a one-viewport
+            // jump is an anchor/native jump, never a scroll burst.
+            const max = window.innerHeight - OVERSHOOT_MARGIN;
             const down =
-              prev < trigger.start && y > trigger.end && y - trigger.end <= max;
+              prev < trigger.start && y > trigger.end && y - trigger.end < max;
             const up =
               prev > trigger.end &&
               y < trigger.start &&
-              trigger.start - y <= max;
+              trigger.start - y < max;
             if (down || up) {
               trigger.scroll(down ? trigger.start + 1 : trigger.end - 1);
               engage(trigger, down ? 1 : -1);
@@ -307,6 +345,9 @@ export function PersonaWords() {
             window.removeEventListener(type, noteInput);
           }
           window.removeEventListener('keydown', noteKey);
+          window.removeEventListener('click', onClick, { capture: true });
+          window.removeEventListener('hashchange', suppress);
+          window.removeEventListener('focusin', suppress);
           stopRunning();
           observer.kill();
           trigger.kill();

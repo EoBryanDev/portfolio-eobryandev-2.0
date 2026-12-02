@@ -120,7 +120,8 @@ describe('PersonaWords Component', () => {
     expect(h.stOpts?.pin).toBe(true);
     expect(h.stOpts?.scrub).toBeUndefined();
     expect(h.stOpts?.invalidateOnRefresh).toBe(true);
-    const end = (h.stOpts?.end as () => string)();
+    expect(h.stOpts?.end).toBeDefined();
+    const end = (h.stOpts as { end: () => string }).end();
     expect(Number(end.replace('+=', ''))).toBeGreaterThanOrEqual(400);
   });
 

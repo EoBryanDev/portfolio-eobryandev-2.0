@@ -159,32 +159,42 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
       await pinToSection(page);
       await page.mouse.move(200, 300);
       const y = () => page.evaluate(() => window.scrollY);
+      // Native smooth scrolling takes a variable time: wait until it rests.
+      const stable = async () => {
+        let last = -1;
+        for (let i = 0; i < 40; i++) {
+          await page.waitForTimeout(250);
+          const now = await y();
+          if (now === last) return;
+          last = now;
+        }
+      };
 
       await page.keyboard.press('End');
-      await page.waitForTimeout(600);
+      await stable();
       const bottom = await y();
       expect(bottom).toBeGreaterThan(1500);
 
       // Observer must be off: wheel up and Space/PageUp scroll natively,
       // with no jump back to the pinned section and no word stepping.
       await page.mouse.wheel(0, -300);
-      await page.waitForTimeout(500);
+      await stable();
       const afterWheel = await y();
       expect(afterWheel).toBeLessThan(bottom);
       expect(bottom - afterWheel).toBeGreaterThan(200);
       await page.keyboard.press('PageUp');
-      await page.waitForTimeout(500);
+      await stable();
       expect(await y()).toBeLessThan(afterWheel);
       const before = await y();
       await page.keyboard.press('Space');
       await expect.poll(y).toBeGreaterThan(before);
+      await stable();
       expect(await current(page)).toBe(0);
 
       await page.keyboard.press('Home');
-      await page.waitForTimeout(600);
-      expect(await y()).toBe(0);
+      await expect.poll(y, { timeout: 10000 }).toBe(0);
       await page.keyboard.press('Space');
-      await page.waitForTimeout(600);
+      await stable();
       expect(await y()).toBeGreaterThan(0);
       expect(await current(page)).toBe(0);
     });
@@ -246,6 +256,8 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
       await page.waitForTimeout(300);
       await burst(page, 120);
       await expectOneWordPinned(page, 'burst down');
+      // The first gesture after engaging steps once; the rest are absorbed.
+      expect(await current(page)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => scrollY)).toBeLessThan(off + 900);
       // The Observer is in control: one more gesture steps, page stays put.
       const before = await current(page);
@@ -267,6 +279,7 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
       await page.waitForTimeout(300);
       await burst(page, -120);
       await expectOneWordPinned(page, 'burst up');
+      expect(await current(page)).toBeGreaterThanOrEqual(2);
       expect(await page.evaluate(() => scrollY)).toBeGreaterThanOrEqual(off);
     });
 
@@ -286,6 +299,87 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
       await expect
         .poll(() => page.evaluate(() => scrollY), { timeout: 10000 })
         .toBeGreaterThan(1500);
+    });
+
+    const anchorLands = async (page: Page, tap: boolean) => {
+      await load(page);
+      const link = page.locator('header a[href="#tech-stack"]').first();
+      await (tap ? link.tap() : link.click());
+      await page.waitForTimeout(2500);
+      const r = await page.evaluate(() => {
+        const t = document.querySelector('#tech-stack');
+        const s = document.querySelector('.persona-word')?.closest('section');
+        return {
+          tech: Math.round(t?.getBoundingClientRect().top ?? 9999),
+          persona: Math.round(s?.getBoundingClientRect().top ?? 9999),
+        };
+      });
+      // tech-stack is at the top of the viewport; PersonaWords is not pinned.
+      expect(Math.abs(r.tech)).toBeLessThan(200);
+      expect(r.persona).toBeLessThan(0);
+    };
+
+    test('anchor click to #tech-stack lands there, not on the pin', async ({
+      page,
+    }) => {
+      await anchorLands(page, false);
+    });
+
+    test.describe('touch', () => {
+      test.use({ hasTouch: true });
+      test('anchor tap to #tech-stack lands there, not on the pin', async ({
+        page,
+      }) => {
+        await anchorLands(page, true);
+      });
+    });
+
+    // A tap or Tab is not scrolling: a native jump (anchor, focus scroll) that
+    // lands within one viewport past the pin must stay where the browser put it.
+    for (const kind of ['tap (touchstart/touchend)', 'Tab key']) {
+      test(`${kind} followed by a jump past the pin does not engage`, async ({
+        page,
+      }) => {
+        await load(page);
+        const off = await sectionOffset(page);
+        if (kind === 'Tab key') {
+          await page.keyboard.press('Tab');
+        } else {
+          await page.evaluate(() => {
+            window.dispatchEvent(new Event('touchstart'));
+            window.dispatchEvent(new Event('touchend'));
+          });
+        }
+        const target = off + 800 + 700;
+        await page.evaluate((y) => window.scrollTo(0, y), target);
+        await page.waitForTimeout(800);
+        expect(await page.evaluate(() => Math.round(scrollY))).toBe(target);
+        expect(await sectionTop(page)).toBeLessThan(0);
+      });
+    }
+
+    test('Tab from body never leaves the focused element behind the pin', async ({
+      page,
+    }) => {
+      await load(page);
+      for (let i = 0; i < 14; i++) {
+        await page.keyboard.press('Tab');
+        await page.waitForTimeout(250);
+        const hidden = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return false;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return false;
+          const top = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return !top || !(el === top || el.contains(top) || top.contains(el));
+        });
+        expect(hidden, `focused element hidden after Tab #${i + 1}`).toBe(
+          false,
+        );
+      }
     });
 
     test('rapid up/down alternation never stacks words', async ({ page }) => {
