@@ -20,9 +20,9 @@ const words = [
 const STEP_HALF = 0.3;
 // Absorbs trackpad inertia tails after a step so a fling never skips a word.
 const COOLDOWN = 0.15;
-// Fixed pin length in px; the words advance by gestures, not by scroll distance.
 // Minimum swipe distance (px) that counts as a gesture.
 const SWIPE_THRESHOLD = 40;
+// Fixed pin length in px; the words advance by gestures, not by scroll distance.
 const PIN_LENGTH = 100;
 
 const NEXT_KEYS = new Set(['ArrowDown', 'PageDown', ' ']);
@@ -203,7 +203,7 @@ export function PersonaWords() {
       className="h-screen motion-reduce:h-auto motion-reduce:min-h-screen w-full flex items-center justify-center bg-background overflow-hidden relative border-t border-b border-border/10"
     >
       <ParticleBackground />
-      <ul className="relative z-10 flex flex-col items-center justify-center motion-reduce:gap-6">
+      <ul className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none motion-reduce:pointer-events-auto motion-reduce:relative motion-reduce:inset-auto motion-reduce:gap-6">
         {words.map((word) => (
           <li
             key={word}
