@@ -24,7 +24,6 @@ vi.mock('@/components/ProjectShowcase', () => ({
     <div data-testid="projects" data-status={content.status} />
   ),
 }));
-vi.mock('@/components/StorySection', () => ({ StorySection: () => null }));
 vi.mock('@/lib/content/cached', () => ({
   getCachedContent: async (path: string, parse: (v: unknown) => unknown) => {
     if (path === h.failPath) throw new Error('boom');
@@ -47,7 +46,6 @@ async function html(): Promise<string> {
 
 beforeEach(() => {
   process.env['FEATURE_CONTENT_API'] = 'true';
-  process.env['FEATURE_STORY_SECTION'] = 'false';
   h.failPath = '';
 });
 

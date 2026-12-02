@@ -64,7 +64,7 @@ const career = {
   ],
 };
 
-/** `ci` seed shape: images present, passages present. */
+/** `ci` seed shape: images present. */
 export const CI_FIXTURES = {
   hero: {
     location: 'Sao Paulo, Brasil',
@@ -109,15 +109,9 @@ export const CI_FIXTURES = {
       },
     ],
   },
-  storyPassages: {
-    passages: [
-      { id: 'p-one', text: 'Linha um\nlinha dois', order: 1 },
-      { id: 'p-two', text: 'Texto dois', order: 2 },
-    ],
-  },
 };
 
-/** `production` seed shape: no portrait, no project images, no passages. */
+/** `production` seed shape: no portrait, no project images. */
 export const PRODUCTION_FIXTURES = {
   hero: { ...CI_FIXTURES.hero, portrait: null },
   techStack,
@@ -125,5 +119,4 @@ export const PRODUCTION_FIXTURES = {
   projects: {
     projects: CI_FIXTURES.projects.projects.map((p) => ({ ...p, image: null })),
   },
-  storyPassages: { passages: [] },
 };

@@ -23,7 +23,6 @@ const PATHS = [
   '/tech-stack',
   '/career',
   '/projects',
-  '/story-passages',
   '/nope/deep/path?a=1',
   '/v1/hero',
   '/api/v1/hero',

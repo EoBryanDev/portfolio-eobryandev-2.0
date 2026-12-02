@@ -70,26 +70,14 @@ describe('seed phase-1 validation (SR-API-9)', () => {
     ['not nfc', 'é', 'nfc'],
   ])('rejects text: %s', (_name, text, rule) => {
     const data = makeSeedData();
-    (data.storyPassages[0] as { text: string }).text = text;
-    expect(rules(data)).toEqual([`story-passages/text: ${rule}`]);
+    (data.projects[0] as { description: string }).description = text;
+    expect(rules(data)).toEqual([`projects/description: ${rule}`]);
   });
 
   it('allows newline and a bare less-than sign', () => {
     const data = makeSeedData();
-    (data.storyPassages[0] as { text: string }).text = 'a < 3\nb';
+    (data.projects[0] as { description: string }).description = 'a < 3\nb';
     expect(validateSeed(data, CTX)).toEqual([]);
-  });
-
-  it('limits story passages to 20', () => {
-    const data = makeSeedData();
-    const passages = Array.from({ length: 21 }, (_, i) => ({
-      slug: `p-${i}`,
-      text: 'x',
-      sort_order: i + 1,
-    }));
-    expect(rules({ ...data, storyPassages: passages })).toEqual([
-      'story-passages/count: max-20',
-    ]);
   });
 
   it('checks structure: sort_order, primary, dates, image group, FK, slug, dev-', () => {
@@ -98,7 +86,7 @@ describe('seed phase-1 validation (SR-API-9)', () => {
     must(data.careerEntries[0]).is_primary = true;
     must(data.careerEntries[1]).end_date = '2020-01-01';
     must(data.techSkills[0]).category_slug = 'nope';
-    must(data.storyPassages[0]).slug = 'Bad Slug';
+    must(data.projects[0]).slug = 'Bad Slug';
     must(data.profiles[0]).image_alt = null;
     const found = rules(data);
     expect(found).toEqual(
@@ -108,7 +96,7 @@ describe('seed phase-1 validation (SR-API-9)', () => {
         'career-entries/type: primary-must-be-education',
         'career-entries/end_date: start-after-end',
         'tech-skills/category_slug: unknown-category',
-        'story-passages/slug: slug-format',
+        'projects/slug: slug-format',
         'profiles/image: image-all-or-none',
       ]),
     );
@@ -126,12 +114,12 @@ describe('seed phase-1 validation (SR-API-9)', () => {
 
   it('never echoes rejected values', () => {
     const data = makeSeedData();
-    must(data.storyPassages[0]).text = 'SECRET<script>\u0007';
-    must(data.storyPassages[1]).slug = 'SECRET SLUG';
+    must(data.projects[0]).description = 'SECRET<script>\u0007';
+    must(data.projects[1]).slug = 'SECRET SLUG';
     const out: IViolation[] = validateSeed(data, CTX);
     const text = formatViolations(out);
     expect(text).not.toContain('SECRET');
-    expect(text).toContain('story-passages/#2/slug: slug-format');
+    expect(text).toContain('projects/#2/slug: slug-format');
   });
 
   it('SEED_PROFILE is required and ASSETS_BASE_URL exact', () => {

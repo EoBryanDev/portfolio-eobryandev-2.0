@@ -75,14 +75,6 @@ export interface IProjectsTable {
   updated_at: TTimestampDefault;
 }
 
-export interface IStoryPassagesTable {
-  slug: string;
-  text: string;
-  sort_order: number;
-  created_at: TTimestampDefault;
-  updated_at: TTimestampDefault;
-}
-
 /** Kysely schema, kept in sync with docs/data/schema.md section 3 (table names are kebab-case). */
 export interface IDatabase {
   kysely_migration: IKyselyMigrationTable;
@@ -91,5 +83,4 @@ export interface IDatabase {
   'tech-categories': ITechCategoriesTable;
   'tech-skills': ITechSkillsTable;
   projects: IProjectsTable;
-  'story-passages': IStoryPassagesTable;
 }

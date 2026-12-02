@@ -12,12 +12,10 @@ import { MIGRATIONS, StaticMigrationProvider } from './migrations';
 import { runMigrations } from './migrator/run-migrations';
 import { seedData as ciSeed } from './seed/data/ci';
 import { seedData as developmentSeed } from './seed/data/development';
-import { DEVELOPMENT_STORY_PASSAGES } from './seed/data/development/story-passages';
 import { seedData as productionSeed } from './seed/data/production';
 import { PRODUCTION_CAREER_ENTRIES } from './seed/data/production/career-entries';
 import { PRODUCTION_PROFILES } from './seed/data/production/profiles';
 import { PRODUCTION_PROJECTS } from './seed/data/production/projects';
-import { PRODUCTION_STORY_PASSAGES } from './seed/data/production/story-passages';
 import { PRODUCTION_TECH_CATEGORIES } from './seed/data/production/tech-categories';
 import { PRODUCTION_TECH_SKILLS } from './seed/data/production/tech-skills';
 
@@ -571,66 +569,10 @@ describe.skipIf(!ADMIN_URL)(
       });
     });
 
-    describe('0006-story-passages (EOB-272)', () => {
-      const insertSeed = async (): Promise<void> => {
-        await owner
-          .insertInto('story-passages')
-          .values(DEVELOPMENT_STORY_PASSAGES.map((r) => ({ ...r })))
-          .execute();
-      };
-
-      it('up/down/up restores the same constraints (seeded DB)', async () => {
-        await stepDownUp('0006-story-passages', ['story-passages'], insertSeed);
-      });
-
-      it('production seed is empty, dev placeholders have dev- slugs and fit the table; ro can only read', async () => {
-        expect(PRODUCTION_STORY_PASSAGES).toHaveLength(0);
-        for (const p of DEVELOPMENT_STORY_PASSAGES)
-          expect(p.slug.startsWith('dev-')).toBe(true);
-        await insertSeed();
-        const { rows } = await sql<{
-          n: string;
-        }>`SELECT count(*)::text AS n FROM "story-passages"`.execute(owner);
-        expect(rows[0]?.n).toBe('3');
-        await roCanSelect('story-passages');
-      });
-
-      it.each([
-        [
-          'story-passages_slug_format',
-          { slug: 'Bad_Slug', text: 't', sort_order: 9 },
-        ],
-        ['story-passages_text_len', { slug: 'x1', text: '', sort_order: 9 }],
-        [
-          'story-passages_text_len',
-          { slug: 'x2', text: 'a'.repeat(601), sort_order: 9 },
-        ],
-        [
-          'story-passages_sort_order_min',
-          { slug: 'x3', text: 't', sort_order: 0 },
-        ],
-      ])('CHECK %s rejects bad data', async (name, values) => {
-        await expect(
-          owner.insertInto('story-passages').values(values).execute(),
-        ).rejects.toThrow(name);
-      });
-
-      it('sort_order uniqueness is deferred (checked at COMMIT)', async () => {
-        await insertSeed();
-        await expect(
-          owner.transaction().execute(async (trx) => {
-            await sql`UPDATE "story-passages" SET sort_order = 1 WHERE slug = 'dev-passage-2'`.execute(
-              trx,
-            );
-          }),
-        ).rejects.toThrow(/story-passages_sort_order_unique/);
-      });
-    });
-
     describe('seed data profiles (EOB-270..272)', () => {
       it('every profile loads fully into an empty migrated DB and has the production counts', async () => {
         for (const data of [productionSeed, developmentSeed, ciSeed]) {
-          await sql`TRUNCATE "career-entries", profiles, "tech-categories", projects, "story-passages" CASCADE`.execute(
+          await sql`TRUNCATE "career-entries", profiles, "tech-categories", projects CASCADE`.execute(
             owner,
           );
           await owner
@@ -660,19 +602,13 @@ describe.skipIf(!ADMIN_URL)(
               data.projects.map((r) => ({ ...r, tags: [...r.tags] })) as never,
             )
             .execute();
-          if (data.storyPassages.length > 0)
-            await owner
-              .insertInto('story-passages')
-              .values(data.storyPassages.map((r) => ({ ...r })))
-              .execute();
           expect([
             data.profiles.length,
             data.careerEntries.length,
             data.techCategories.length,
             data.techSkills.length,
             data.projects.length,
-            data.storyPassages.length,
-          ]).toEqual([1, 3, 3, 19, 5, data.profile === 'production' ? 0 : 3]);
+          ]).toEqual([1, 3, 3, 19, 5]);
         }
       });
     });

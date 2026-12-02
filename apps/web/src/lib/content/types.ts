@@ -5,7 +5,6 @@ export const CONTENT_PATHS = [
   '/career',
   '/tech-stack',
   '/projects',
-  '/story-passages',
 ] as const;
 
 export type TContentPath = (typeof CONTENT_PATHS)[number];

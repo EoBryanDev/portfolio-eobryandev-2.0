@@ -9,8 +9,6 @@ import {
   type IImageV1,
   type IProjectsV1,
   type IProjectV1,
-  type IStoryPassagesV1,
-  type IStoryPassageV1,
   type ITechCategoryV1,
   type ITechSkillV1,
   type ITechStackV1,
@@ -270,30 +268,6 @@ export function parseProjects(
   return {
     projects: list('Projects', '$.projects', record.projects, (e, p) =>
       project(e, p, options),
-    ),
-  };
-}
-
-function storyPassage(value: unknown, path: string): IStoryPassageV1 {
-  const s = 'StoryPassage';
-  const record = object(s, path, value);
-  const text = str(s, child(path, 'text'), record.text);
-  if (text.length < 1) return fail(s, child(path, 'text'), 'empty string');
-  return {
-    id: str(s, child(path, 'id'), record.id, SLUG),
-    text,
-    order: order(s, child(path, 'order'), record.order),
-  };
-}
-
-export function parseStoryPassages(input: unknown): IStoryPassagesV1 {
-  const record = object('StoryPassages', '$', input);
-  return {
-    passages: list(
-      'StoryPassages',
-      '$.passages',
-      record.passages,
-      storyPassage,
     ),
   };
 }

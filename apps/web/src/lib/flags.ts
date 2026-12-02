@@ -3,7 +3,6 @@
 // Missing or unrecognized values are off.
 
 export type Flags = {
-  storySection: boolean;
   contentApi: boolean;
 };
 
@@ -16,7 +15,6 @@ export function isFlagOn(value: string | undefined): boolean {
 export function getFlags(): Flags {
   const env = process.env;
   return {
-    storySection: isFlagOn(env['FEATURE_STORY_SECTION']),
     contentApi: isFlagOn(env['FEATURE_CONTENT_API']),
   };
 }

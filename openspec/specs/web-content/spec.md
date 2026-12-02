@@ -4,7 +4,7 @@
 TBD - created by archiving change eob-218-web-reads-api. Update Purpose after archive.
 ## Requirements
 ### Requirement: The flag decides between built-in content and the API
-The home page SHALL read `FEATURE_CONTENT_API` at runtime through `getFlags()`. With the flag off it MUST render the built-in content (the constants transcribed today, typed as the v1 API shapes) and MUST NOT send any request to the API. With the flag on every API-backed section (Hero facts, Tech Stack, Career, Projects, Story) MUST be rendered from the API. Header, Footer and PersonaWords MUST never depend on the API.
+The home page SHALL read `FEATURE_CONTENT_API` at runtime through `getFlags()`. With the flag off it MUST render the built-in content (the constants transcribed today, typed as the v1 API shapes) and MUST NOT send any request to the API. With the flag on every API-backed section (Hero facts, Tech Stack, Career, Projects) MUST be rendered from the API. Header, Footer and PersonaWords MUST never depend on the API.
 
 #### Scenario: Flag off makes no API call
 - **GIVEN** `FEATURE_CONTENT_API` is unset or `false` and `API_BASE_URL` points to an address that records requests
@@ -18,7 +18,7 @@ The home page SHALL read `FEATURE_CONTENT_API` at runtime through `getFlags()`. 
 - **THEN** each API-backed section shows the values of the `ci` seed, not the built-in values
 
 ### Requirement: Content is fetched server-side through a fixed, server-only client
-Content SHALL be fetched only on the server by a module that imports `server-only`. The client MUST build URLs only from `API_BASE_URL` plus the five fixed paths `/hero`, `/career`, `/tech-stack`, `/projects`, `/story-passages`, MUST send `X-API-Version: 1` and `Accept: application/json`, MUST forward no incoming header except `traceparent`, MUST abort each call after `API_TIMEOUT_MS` (default 1500 ms) without retry, and MUST reject a body that is not valid against the matching `docs/api/openapi.yaml` schema. `API_BASE_URL` MUST NOT appear in any client bundle.
+Content SHALL be fetched only on the server by a module that imports `server-only`. The client MUST build URLs only from `API_BASE_URL` plus the four fixed paths `/hero`, `/career`, `/tech-stack`, `/projects`, MUST send `X-API-Version: 1` and `Accept: application/json`, MUST forward no incoming header except `traceparent`, MUST abort each call after `API_TIMEOUT_MS` (default 1500 ms) without retry, and MUST reject a body that is not valid against the matching `docs/api/openapi.yaml` schema. `API_BASE_URL` MUST NOT appear in any client bundle.
 
 #### Scenario: Request shape
 - **GIVEN** the flag is on
@@ -73,7 +73,6 @@ When a section has no cached content and its fetch fails, that section SHALL ren
 - **WHEN** a visitor loads `/`
 - **THEN** the response status is `200` within 2.0 s
 - **AND** Header, PersonaWords and Footer render, the Hero shows inline unavailable fields, and Tech Stack, Career and Projects show the unavailable card
-- **AND** the story section is not rendered
 
 #### Scenario: Retry
 - **GIVEN** a section shows the unavailable card and the API has recovered
@@ -107,19 +106,6 @@ The Hero portrait and project images SHALL be rendered with `next/image` from th
 - **WHEN** the response is parsed
 - **THEN** that image is treated as `null` and the card shows the "Sem imagem" box
 
-### Requirement: The story section renders only with passages and its flag
-The story section SHALL render only when `FEATURE_STORY_SECTION` is on, the flag `FEATURE_CONTENT_API` is on, and `/story-passages` returns at least one passage, placed after PersonaWords. Zero passages, an error or a flag off MUST render nothing (no pin spacer, no gap). Passages MUST be rendered in API order with one GSAP timeline and one ScrollTrigger as in the design notes.
-
-#### Scenario: Production seed has no passages
-- **GIVEN** both flags are on and `/story-passages` returns `{"passages":[]}`
-- **WHEN** a visitor loads `/`
-- **THEN** no story section element exists and Tech Stack follows PersonaWords
-
-#### Scenario: Passages in order
-- **GIVEN** both flags are on and the `ci` seed passages
-- **WHEN** a visitor scrolls through the section
-- **THEN** the passages appear in `order` with one pinned scrub
-
 ### Requirement: The API-backed site looks identical to today
 With the flag on and the API serving the production seed, the rendered home page SHALL be visually identical to the current site (flag off) at 360, 768, 1280 and 1920 px, within the tolerance of the existing visual regression suite, except the project media area, which MUST become 16:9 (the one intentional visual change). Production has no project images yet, so that area still shows the "Sem imagem" box.
 
@@ -135,4 +121,22 @@ With the flag on and the API serving the production seed, the rendered home page
 - **GIVEN** a property is added to `CareerEntry` in `openapi.yaml` only
 - **WHEN** the `api-types` tests run
 - **THEN** the drift test fails naming `CareerEntry`
+
+### Requirement: PersonaWords advances one word per scroll gesture
+PersonaWords SHALL pin while its words are shown and MUST advance exactly one word per scroll gesture, fading the current word out and the next in once, and MUST come to rest on a fully visible word. After the last word one more gesture MUST release the pin. Under `prefers-reduced-motion` the words MUST render as a static list without pin or animation. It MUST NOT depend on the API.
+
+#### Scenario: One gesture advances one word
+- **GIVEN** PersonaWords is pinned on its first word
+- **WHEN** the visitor performs one wheel gesture down
+- **THEN** the second word is fully visible and the first is not
+
+#### Scenario: Last word releases the pin
+- **GIVEN** the last word is shown
+- **WHEN** the visitor scrolls down once more
+- **THEN** the page continues to the next section
+
+#### Scenario: Reduced motion
+- **GIVEN** `prefers-reduced-motion: reduce`
+- **WHEN** the home page renders
+- **THEN** all words are visible as a static list and the section is not pinned
 

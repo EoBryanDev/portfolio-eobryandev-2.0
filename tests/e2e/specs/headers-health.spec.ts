@@ -13,11 +13,14 @@ test.beforeEach(({ baseURL }, testInfo) => {
 
 const ADR_0013_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // Cloudflare injects the Web Analytics beacon at the edge.
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self'",
+  // next/image emits style="color:transparent"; attribute styles cannot run code.
+  "style-src-attr 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",

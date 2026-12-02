@@ -8,7 +8,7 @@ The API SHALL accept only `GET`, `HEAD` and `OPTIONS`. Any other method on any p
 
 #### Scenario: Write methods are rejected on every path
 - **GIVEN** the running API
-- **WHEN** a client sends `POST`, `PUT`, `PATCH`, `DELETE`, `TRACE` or `PROPFIND` to `/healthz`, `/readyz`, `/hero`, `/tech-stack`, `/career`, `/projects`, `/story-passages`, `/` or an unknown path
+- **WHEN** a client sends `POST`, `PUT`, `PATCH`, `DELETE`, `TRACE` or `PROPFIND` to `/healthz`, `/readyz`, `/hero`, `/tech-stack`, `/career`, `/projects`, `/` or an unknown path
 - **THEN** the response status is `405`
 - **AND** the `Allow` header is `GET, HEAD, OPTIONS`
 - **AND** the body is valid against the `MethodNotAllowed` response of `docs/api/openapi.yaml`
@@ -165,7 +165,7 @@ The API Deployment SHALL run non-root (uid 1001) with read-only root filesystem,
 - **THEN** every response has the location and the education of the same variant
 
 ### Requirement: Collections are served whole, sorted and mapped to the contract
-`GET /career`, `GET /tech-stack`, `GET /projects` and `GET /story-passages` SHALL return every row of their collection ordered by `order` ascending (tech-stack skills ordered by `order` within their category), with bodies valid against `Career`, `TechStack`, `Projects` and `StoryPassages` respectively. Responses MUST contain only contract fields (explicit mapping, no column passthrough), absent optional values MUST be `null`, career dates MUST be `YYYY-MM` independent of the server time zone, and an empty collection MUST be a `200` with an empty array.
+`GET /career`, `GET /tech-stack` and `GET /projects` SHALL return every row of their collection ordered by `order` ascending (tech-stack skills ordered by `order` within their category), with bodies valid against `Career`, `TechStack` and `Projects` respectively. Responses MUST contain only contract fields (explicit mapping, no column passthrough), absent optional values MUST be `null`, career dates MUST be `YYYY-MM` independent of the server time zone, and an empty collection MUST be a `200` with an empty array.
 
 #### Scenario: Career timeline
 - **GIVEN** the production seed
@@ -183,11 +183,6 @@ The API Deployment SHALL run non-root (uid 1001) with read-only root filesystem,
 - **WHEN** a client sends `GET /projects`
 - **THEN** the body is valid against `Projects` with 5 projects in seed order
 - **AND** `project-synit` has `githubUrl` `null` and every project has `image` `null`
-
-#### Scenario: No story passages
-- **GIVEN** the production seed (no passages)
-- **WHEN** a client sends `GET /story-passages`
-- **THEN** the response status is `200` and the body is `{"passages":[]}`
 
 #### Scenario: Payload size
 - **GIVEN** the production seed

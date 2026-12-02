@@ -120,10 +120,6 @@ export function makeSeedData(): ISeedData {
         sort_order: 2,
       },
     ],
-    storyPassages: [
-      { slug: 'p-one', text: 'Linha um\nlinha dois', sort_order: 1 },
-      { slug: 'p-two', text: 'Texto dois', sort_order: 2 },
-    ],
   } satisfies ISeedData);
 }
 
