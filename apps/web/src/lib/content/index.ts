@@ -4,7 +4,6 @@ import {
   parseCareer,
   parseHero,
   parseProjects,
-  parseStoryPassages,
   parseTechStack,
 } from '@portfolio/api-types';
 import { readContentEnv } from './env';
@@ -20,7 +19,6 @@ const PARSERS = {
   '/career': (input: unknown) => parseCareer(input),
   '/tech-stack': (input: unknown) => parseTechStack(input),
   '/projects': parseProjects,
-  '/story-passages': (input: unknown) => parseStoryPassages(input),
 } satisfies Record<TContentPath, TParse>;
 
 /** Parser bound to ASSETS_BASE_URL (Hero and Projects need it). */
