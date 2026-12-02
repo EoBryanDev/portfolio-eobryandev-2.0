@@ -4,5 +4,5 @@
 
 ## 2. Verification
 
-- [ ] NEW-2 (qa) Playwright: one wheel gesture advances exactly one word on desktop and mobile emulation, last gesture releases the pin, reverse works, reduced-motion shows the static list, no layout shift; visual regression unchanged outside the section; production smoke after promotion
-- [ ] NEW-3 (designer) Motion review of the single-step behavior against the PersonaWords frames
+- [x] NEW-2 (qa) Playwright: one wheel gesture advances exactly one word on desktop and mobile emulation, last gesture releases the pin, reverse works, reduced-motion shows the static list, no layout shift; visual regression unchanged outside the section; production smoke after promotion
+- [x] NEW-3 (designer) Motion review of the single-step behavior against the PersonaWords frames
