@@ -88,7 +88,7 @@ for (const vp of VIEWPORTS) {
         page.getByText('MAURICIO BRYAN DE ANDRADE VIANA').first(),
       ).toBeAttached();
 
-      // PersonaWords (pinned, scrubbed): each word is in the DOM and becomes visible while scrolling
+      // PersonaWords (pinned): each word is in the DOM and becomes fully visible, one per wheel gesture
       const persona = page.locator('section:has(.persona-word)');
       await persona.scrollIntoViewIfNeeded();
       for (const w of PERSONA_WORDS) {
@@ -96,19 +96,18 @@ for (const vp of VIEWPORTS) {
           1,
         );
       }
+      // Pinned: Observer steps one word per wheel gesture (EOB-360/362).
       const start = await persona.evaluate(
         (el) => el.getBoundingClientRect().top + window.scrollY,
       );
+      await page.evaluate((s) => window.scrollTo(0, s), start);
+      await page.mouse.move(vp.width / 2, vp.height / 2);
       let seen = 0;
       for (const w of PERSONA_WORDS) {
         const idx = PERSONA_WORDS.indexOf(w);
-        // each word peaks at about (idx*2.5+1)/(4*2.5) of the pin distance (4 viewports)
-        const progress = (idx * 2.5 + 1) / 10;
-        await page.evaluate(([s, p, h]) => window.scrollTo(0, s + p * 4 * h), [
-          start,
-          progress,
-          vp.height,
-        ] as const);
+        if (idx > 0) {
+          await page.mouse.wheel(0, 150);
+        }
         const word = page.locator('.persona-word', { hasText: w });
         await expect
           .poll(
@@ -118,10 +117,17 @@ for (const vp of VIEWPORTS) {
               timeout: 5000,
             },
           )
-          .toBeGreaterThan(0.5);
+          .toBeGreaterThan(0.99);
         seen++;
+        // let the step tween and cooldown finish before the next gesture
+        await page.waitForTimeout(900);
       }
       expect(seen).toBe(PERSONA_WORDS.length);
+      // one more gesture releases the pin; the rest of the page scrolls natively
+      await page.mouse.wheel(0, 150);
+      await expect
+        .poll(() => page.evaluate(() => window.scrollY))
+        .toBeGreaterThan(start + 50);
 
       // Tech Stack
       const tech = page.getByRole('heading', {
