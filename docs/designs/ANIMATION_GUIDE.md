@@ -7,12 +7,13 @@
 
 ## 2. GSAP Sticky Section (Seção 2)
 *   **Gatilho:** `ScrollTrigger`.
-*   **Comportamento (um gesto = uma palavra):**
-    1.  A seção "trava" (pin) quando o topo atinge o viewport, por `palavras * 60%` da altura da viewport.
-    2.  Scroll nativo (sem hijack): `ScrollTrigger` com `snap` nos labels (`snapTo: 'labels'`, `directional: true`, `duration` curta 0.2-0.5s, `ease: power2.inOut`). Um label por palavra, no ponto em que ela está totalmente visível; nunca para no meio de um fade.
-    3.  Um gesto faz a palavra atual sair (fade-out, sobe) e a próxima entrar (fade-in) uma única vez; rolar para cima volta uma palavra.
-    4.  Após a 4ª palavra, mais um gesto destrava a seção e o scroll prossegue para a Timeline.
-*   **Reduced motion:** `gsap.matchMedia('(prefers-reduced-motion: no-preference)')` envolve toda a animação; com `reduce` as palavras aparecem como lista estática, sem pin.
+*   **Comportamento (um gesto = uma palavra, D-360-1 variante Observer):**
+    1.  A seção "trava" (pin) quando o topo atinge o viewport (`ScrollTrigger` com `pin`, sem `scrub`, comprimento fixo de 100px).
+    2.  Enquanto travada, um `Observer` (`gsap/Observer`) trata o input: um gesto (roda do mouse, swipe de toque acima de 40px, ArrowDown/ArrowUp/PageDown/PageUp/Espaço) avança exatamente uma palavra com um tween temporizado (~0.6s: sai 0.3s, entra 0.3s).
+    3.  Durante o tween o input é ignorado (lock, mais 0.15s de cooldown), então um fling nunca pula palavra.
+    4.  Na 1a palavra, um gesto para cima, e na 4a, um gesto para baixo, devolvem o scroll ao navegador (`Observer` desabilitado, posição ajustada 1px para fora do range do pin, sem salto). Fora do range nada é interceptado; sem armadilha de foco.
+    5.  Toque: `touch-action: none` na seção só enquanto o Observer está ativo; o swipe é lido por pointer events.
+*   **Reduced motion:** `gsap.matchMedia('(prefers-reduced-motion: no-preference)')` envolve pin, Observer e estilos inline; com `reduce` as palavras aparecem como lista estática (`ul`), sem pin e sem opacity/transform inline (classes `motion-reduce:` do Tailwind).
 
 ## 3. Timeline Vertical (Reveal)
 *   **Animação:** Conforme o scroll desce, a linha vertical cresce e os marcos (milestones) aparecem com um efeito de `stagger` (atraso) lateral.
