@@ -4,7 +4,7 @@ Epic: [EPIC] Portfolio Profissional (Linear P-EOB-5, team EOB). Scope: docs/scop
 Model: EPIC = the project; FEATURE = a module; STORY = a deliverable of value to the client (Given/When/Then); TASK = the development work to finish the story (labels backend, frontend, dba, devops, qa, platform, security, designer, hotfix). One STORY = one OpenSpec change = one story PR; each TASK = one item in that change's tasks.md and one task branch. All levels created together.
 Status: re-breakdown created, waiting for the Linear breakdown gate. Production-only environment (ADR 0012): every story is validated by QA in the ephemeral CI environment before merge and by a production smoke test after promotion. Always Free applies to every infra task. Infra tasks target repo EoBryanDev/oci-infra and need the infra gate (plus the production deploy gate where noted).
 
-Counts: 1 epic, 7 active features (+3 canceled), 14 stories, 82 tasks.
+Counts: 1 epic, 7 active features (+3 canceled), 14 stories, 82 tasks. Story feature EOB-202 and its 3 stories were withdrawn on 2026-12-02 (EOB-361); counts are historical.
 
 ## Tree
 
@@ -104,24 +104,8 @@ Legend: (label) role; [infra] = oci-infra + infra gate; "<-" = blockedBy relatio
   - EOB-282 Design review (designer)
   - EOB-290 QA projects E2E, broken image, production smoke (qa) <- 281, 215, 237
 
-#### [FEATURE] Pinned story section EOB-202
-- [STORY] EOB-233 Visitor scrolls through the pinned story section (FR-2, FR-3)
-  - EOB-272 Migration + seed story passages (dba) <- 254
-  - EOB-226 GET /story-passages (backend) <- 217, 272
-  - EOB-283 StorySection: one timeline, one ScrollTrigger (frontend) <- 226, 272, 262
-  - EOB-284 Gating: zero passages, error, flag off (frontend) <- 226, 262
-  - EOB-285 Motion design review (designer)
-  - EOB-291 QA ordering, pin/scrub, coexistence, smoke (qa) <- 283, 284, 237
-- [STORY] EOB-235 Story section reduced motion, mobile and accessibility (FR-2a)
-  - EOB-292 Reduced-motion static list (frontend) <- 283
-  - EOB-293 Mobile layout (frontend) <- 283
-  - EOB-294 Accessibility (frontend) <- 283
-  - EOB-295 Design review (designer) <- 292, 293
-  - EOB-296 QA reduced motion, viewports, axe, smoke (qa) <- 294, 295 (and 292, 293 transitively), 237
-- [STORY] EOB-236 Final passage texts seeded and story section enabled in production (blocked by the user's texts, OQ-2)
-  - EOB-297 Final texts in the production seed (backend) <- 272
-  - EOB-298 FEATURE_STORY_SECTION on in portfolio-flags [infra] (platform) <- 284, 222
-  - EOB-299 QA production verification and alert watch (qa) <- 297, 298
+#### [FEATURE] Pinned story section EOB-202 (removed 2026-12-02, owner decision EOB-361)
+Stories EOB-233, EOB-235, EOB-236 and their tasks (EOB-272, 226, 283, 284, 285, 291, 292 to 299) are withdrawn; the section, its endpoint and its table no longer exist.
 
 ## Execution order and parallelism
 
@@ -136,14 +120,14 @@ Waves (a wave starts when its dependencies are merged or applied). Tasks inside 
 | 4 | 265, 266, 227, 275 (EOB-221); production promotion of the platform stories | Platform reaches production before content stories |
 | 5 | Content: dba tasks 268-272 in parallel; then API tasks 223 -> 229 (hero reads career), 224, 225, 226; then components 280, 279, 281, 283, 284, 276, 277 | Migrations are numbered in merge order: rebase before merge |
 | 6 | QA/smoke tasks 286-291, designer reviews 278, 282, 285; EOB-235 tasks 292-296 | 215 (owner image upload) whenever the owner provides files |
-| 7 | EOB-236 (297, 298, 299) after the user supplies the passage texts | Only this story is blocked by OQ-2 |
+| 7 | (Removed 2026-12-02, EOB-361: story section dropped; EOB-236 and its tasks no longer apply) | |
 
-Order to production (feature PR into main, Cybersec gate, production gate, gitops-promote prod, smoke test): hotfix; platform stories (EOB-210, 218, 214, 221, 211; EOB-207 before epic acceptance); Career; Hero; then Tech stack, Projects and Story section in any order.
+Order to production (feature PR into main, Cybersec gate, production gate, gitops-promote prod, smoke test): hotfix; platform stories (EOB-210, 218, 214, 221, 211; EOB-207 before epic acceptance); Career; Hero; then Tech stack and Projects in any order (Story section removed 2026-12-02, EOB-361).
 
 ## Blockers and decisions pending (user)
 - ADR 0005 (data access / migration tool; recommended Kysely, stack default Drizzle): blocks task EOB-217 and everything after it.
 - ADR 0011 (origin lockdown): blocks task EOB-250 (story EOB-207); required before the epic production acceptance.
-- OQ-2 passage texts: block only story EOB-236.
+- OQ-2 passage texts: withdrawn 2026-12-02 (story section removed, EOB-361).
 - Owner image files: block only task EOB-215 and real images in production.
 
 ## Reuse and cancellations (nothing deleted)

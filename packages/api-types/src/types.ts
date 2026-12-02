@@ -81,13 +81,3 @@ export interface IProjectV1 {
 export interface IProjectsV1 {
   readonly projects: readonly IProjectV1[];
 }
-
-export interface IStoryPassageV1 {
-  readonly id: string;
-  readonly text: string;
-  readonly order: number;
-}
-
-export interface IStoryPassagesV1 {
-  readonly passages: readonly IStoryPassageV1[];
-}

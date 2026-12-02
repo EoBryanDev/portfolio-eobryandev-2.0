@@ -39,7 +39,7 @@ Hard constraint: everything fits the OCI Always Free plan (section 10).
 2. F1 Monorepo foundation (ADR 0001), including per-app Dockerfiles, CI scans (SR-CI-*), `.dockerignore`, removal of the unused `@splinetool/react-spline`, and the ephemeral validation workflow (ADR 0012).
 3. F2 API and DB foundation (Kysely, ADR 0005): Nest skeleton, `DatabaseModule` with `KYSELY_RO` / `KYSELY_OWNER`, versioning middleware, 405 middleware, problem filter, migrations, seed runner, health.
 4. F9 Deploy and environment wiring: manifests, Secrets, NetworkPolicies, PSA labels, flags ConfigMap, dashboards and alerts.
-5. F4 Hero, F5 Tech stack, F6 Career, F8 Story section (behind `FEATURE_STORY_SECTION`). Seed finalization is blocked on the passage texts (OQ-2).
+5. F4 Hero, F5 Tech stack, F6 Career. (F8 Story section removed 2026-12-02, EOB-361.)
 6. F7 Projects with bucket images (needs step 1's bucket and uploaded images).
 
 ## 3. Repository layout (ADR 0001)
@@ -52,7 +52,7 @@ apps/web/                 moved from root (src/, public/, next.config.ts, vitest
 apps/api/
   src/main.ts             OTel first import, bodyParser off, header versioning, JSON logger
   src/common/             method-guard middleware (405), api-version middleware (400), problem filter, request-id
-  src/modules/<context>/  hero, tech-stack, career, projects, story, health
+  src/modules/<context>/  hero, tech-stack, career, projects, health
     <name>.controller.ts  GET handlers only, @Version('1')
     get-<name>.usecase.ts business rules (ordering, hero education derivation, version -> mapper)
     <name>.repository.ts  interface I<Name>Repository (port, returns entities)
@@ -69,7 +69,7 @@ Naming follows docs/rules/coding.md: kebab-case files with role suffixes, `I`-pr
 
 ## 4. API design
 
-- Read-only: one `GET` per content context (`/hero`, `/tech-stack`, `/career`, `/projects`, `/story-passages`) with no path prefix, plus `/healthz` and `/readyz`.
+- Read-only: one `GET` per content context (`/hero`, `/tech-stack`, `/career`, `/projects`) with no path prefix, plus `/healthz` and `/readyz`.
 - Request pipeline: method guard (405 for anything except GET/HEAD/OPTIONS on any path) -> `X-API-Version` validation (absent = `1`; malformed or unsupported = 400 problem with `supportedVersions`) -> routing (404) -> controller -> use case (selects the version's mapper) -> repository. Health endpoints are version-neutral.
 - Responses: explicit DTO mappers (allowlist), `X-API-Version` and `Vary: X-API-Version` echoed, `ETag` + `Cache-Control: public, max-age=60`, `X-Content-Type-Options: nosniff`, no `X-Powered-By`, no CORS.
 - Separate endpoints per section keep failures independent (FR-12).
@@ -83,8 +83,8 @@ Naming follows docs/rules/coding.md: kebab-case files with role suffixes, `I`-pr
 1. `app/page.tsx` (Server Component) starts the five section fetches in parallel via `src/lib/content/` (reads `API_BASE_URL`, sends `X-API-Version: 1`).
 2. Each fetch is cached for `CONTENT_REVALIDATE_SECONDS` (300). The cached function throws on error so the last good data stays; the caller turns an error with no cached value into an unavailable state.
 3. Plain props go to the existing `'use client'` components (GSAP unchanged). `iconKey` -> lucide map and skill-level enum -> pt-BR label map live in the web.
-4. `SectionUnavailable` (pt-BR copy by the Designer) for failed sections; the story section is hidden with zero passages or when `FEATURE_STORY_SECTION` is off.
-5. Page order: Hero, PersonaWords, StorySection (new), TechStack, CareerTimeline, ProjectShowcase.
+4. `SectionUnavailable` (pt-BR copy by the Designer) for failed sections.
+5. Page order: Hero, PersonaWords, TechStack, CareerTimeline, ProjectShowcase.
 6. The home route is rendered on first request, not at build time.
 7. Headers: CSP per ADR 0013 (report-only first), SR-HDR-2 set.
 
@@ -103,7 +103,7 @@ Naming follows docs/rules/coding.md: kebab-case files with role suffixes, `I`-pr
 | Service `portfolio-api` | ClusterIP 80 -> 3001 |
 | Job `portfolio-api-migrate` | image `portfolio-api-migrator`; `envFrom` Secret `portfolio-api-migrator` (owner role); Argo PreSync, `BeforeHookCreation`, `activeDeadlineSeconds: 300` |
 | NetworkPolicies | `portfolio-api`, `portfolio-api-migrate`, `portfolio-web` per SR-NET-1..3 |
-| ConfigMap `portfolio-flags` | `FEATURE_STORY_SECTION`, `FEATURE_CONTENT_API` (GitOps-toggled; ADR 0012) |
+| ConfigMap `portfolio-flags` | `FEATURE_CONTENT_API` (GitOps-toggled; ADR 0012) |
 | Middleware `portfolio-inflight` | Traefik `InFlightReq` (amount 50) on the web IngressRoute |
 | ServiceAccounts | one per workload, `automountServiceAccountToken: false`, no RBAC |
 | IngressRoute | web only; no API route |
@@ -118,7 +118,7 @@ All three workloads use the SR-K8S-1 `securityContext`. Images are referenced by
 | web | `API_VERSION` | `1` (sent as `X-API-Version`) | runtime |
 | web | `API_TIMEOUT_MS` | `1500` | runtime |
 | web | `CONTENT_REVALIDATE_SECONDS` | `300` (0 in the ephemeral environment) | runtime |
-| web | `FEATURE_STORY_SECTION`, `FEATURE_CONTENT_API` | ConfigMap `portfolio-flags` | runtime |
+| web | `FEATURE_CONTENT_API` | ConfigMap `portfolio-flags` | runtime |
 | web | `ASSETS_BASE_URL` | bucket public base URL (TF output; non-secret) | build arg (remotePatterns are build-time) |
 | web, api | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production` | Deployment env | runtime |
 | api | `DATABASE_URL` | Secret `portfolio-api`: ro role, host `pg-main-rw.databases.svc.cluster.local`, `sslmode=require` | runtime |
@@ -167,7 +167,6 @@ Full table in docs/architecture/nfr.md section 8. Summary of each infra change:
 
 ## 11. Open items and risks
 
-- **Blocker (user):** passage texts for the story section (OQ-2) are still missing; the seed cannot be finalized without them.
 - ADR 0011 must be applied (infra gate) before the epic's production acceptance; until then the origin-bypass risk stays High.
 - Resolved: Hero/timeline education conflict, settled as "Cruzeiro do Sul 2025" (single source).
 - Production is the first real environment (ADR 0012): residual risks and safeguards are listed there.

@@ -6,8 +6,6 @@ import type {
   IImageV1,
   IProjectsV1,
   IProjectV1,
-  IStoryPassagesV1,
-  IStoryPassageV1,
   ITechCategoryV1,
   ITechSkillV1,
   ITechStackV1,
@@ -91,8 +89,6 @@ export const SCHEMA_KEYS = {
     ['githubUrl', 'liveUrl', 'image'],
   ),
   Projects: schema<IProjectsV1>()(['projects'], []),
-  StoryPassage: schema<IStoryPassageV1>()(['id', 'text', 'order'], []),
-  StoryPassages: schema<IStoryPassagesV1>()(['passages'], []),
 } as const satisfies Record<string, ISchemaKeys>;
 
 export const SCHEMA_ENUMS = {

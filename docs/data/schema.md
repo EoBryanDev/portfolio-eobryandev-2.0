@@ -22,7 +22,6 @@ profiles (1 row, slug 'main')            hero: location, role, portrait image
 career-entries (N)                       WORK + EDUCATION mixed; one EDUCATION row is_primary -> Hero summary
 tech-categories (N) 1 --- N tech-skills  grouped skills with level
 projects (N)                             showcase cards, optional image
-story-passages (N)                       pinned story section texts
 ```
 
 No foreign keys other than `tech-skills -> tech-categories`. Collections are independent so each endpoint (and each web section, FR-12) fails independently.
@@ -33,7 +32,6 @@ No foreign keys other than `tech-skills -> tech-categories`. Collections are ind
 | `GET /tech-stack` | `tech-categories` + `tech-skills` | 2 reads ordered by `sort_order`, stitched in the use case (or one join) |
 | `GET /career` | `career-entries` | 1 read `ORDER BY sort_order` |
 | `GET /projects` | `projects` | 1 read `ORDER BY sort_order` |
-| `GET /story-passages` | `story-passages` | 1 read `ORDER BY sort_order` |
 
 ### Hero education: one source (FR-1 / FR-5)
 
@@ -159,18 +157,6 @@ CREATE TABLE "projects" (
   CONSTRAINT "projects_sort_order_min" CHECK ("sort_order" >= 1),
   CONSTRAINT "projects_sort_order_unique" UNIQUE ("sort_order") DEFERRABLE INITIALLY DEFERRED
 );
-
-CREATE TABLE "story-passages" (
-  "slug"       text PRIMARY KEY,
-  "text"       text NOT NULL,
-  "sort_order" integer NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "updated_at" timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT "story-passages_slug_format" CHECK ("slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length("slug") <= 80),
-  CONSTRAINT "story-passages_text_len" CHECK (char_length("text") BETWEEN 1 AND 600),
-  CONSTRAINT "story-passages_sort_order_min" CHECK ("sort_order" >= 1),
-  CONSTRAINT "story-passages_sort_order_unique" UNIQUE ("sort_order") DEFERRABLE INITIALLY DEFERRED
-);
 ```
 
 ### 3.1 Column notes
@@ -180,7 +166,6 @@ CREATE TABLE "story-passages" (
 - `highlights` and `projects.tags` are ordered `text[]` (max 20, no NULL elements, each element <= 80 / 60 chars **validated by seed**, since per-element length cannot be a cheap CHECK without a helper function). They are never filtered or joined on, so a child table would only add joins. Array order is display order.
 - `tech-skills`: no slug in the contract; PK `(category_slug, name)`. `level` values map to pt-BR labels in the web.
 - `tech-categories.icon_key`: `LAYERS | TERMINAL | USERS`, mapped to lucide icons in the web. A new key = one CHECK change + contract change (additive).
-- `story-passages.text`: plain text, no HTML (React escapes; seed validation rejects `<`/`>` markup). The "<= 20 rows" cap of the contract is enforced by the seed validator (a row-count CHECK would need a trigger; not worth it for a seed-only table).
 
 ## 4. Ordering fields
 
@@ -245,7 +230,7 @@ Mechanics (validated on a throwaway Postgres 17: select allowed, insert and crea
 
 ## 10. Seed strategy and idempotency (FR-9, NFR-M4, A4, A6)
 
-- Seed data = typed data files in `apps/api/src/database/seed/data/` (one per table), initially transcribed from `src/components/*.tsx` (Hero text, `TIMELINE_ITEMS`, `TECH_CATEGORIES`, `PROJECT_ITEMS`) plus the story passages. Git is the source of truth; the database is a projection of it.
+- Seed data = typed data files in `apps/api/src/database/seed/data/` (one per table), initially transcribed from `src/components/*.tsx` (Hero text, `TIMELINE_ITEMS`, `TECH_CATEGORIES`, `PROJECT_ITEMS`). Git is the source of truth; the database is a projection of it.
 - Run by the migrator Job **after** migrations, as the owner role, in **one transaction**, with `pg_advisory_xact_lock(<fixed key>)` so two concurrent Jobs serialize.
 - Per table, in this order: (1) clear stale flags first (`UPDATE "career-entries" SET is_primary=false WHERE is_primary AND slug <> <seed primary>`; needed because the partial unique index is not deferrable); (2) `INSERT ... ON CONFLICT (slug) DO UPDATE SET ... WHERE (existing cols) IS DISTINCT FROM (EXCLUDED cols)`, with `updated_at = now()` set only when something changed; (3) `DELETE ... WHERE slug <> ALL(<seed slugs>)` (seed is authoritative: removed items disappear; for skills, key `(category_slug, name)`). Deferred `sort_order` uniqueness is checked at COMMIT.
 - Idempotent: a second run changes zero rows and touches no `updated_at`. Test asserts identical row counts, identical content and identical API ETags after run 2.
@@ -272,7 +257,7 @@ These are requirements on the data layer, implemented with Kysely: `db.transacti
 | Each migration | **One transaction per migration file**, including the write to the tool's bookkeeping table in the same transaction (PostgreSQL DDL is transactional, so a failed migration leaves neither schema change nor bookkeeping row). No `CREATE INDEX CONCURRENTLY` or other non-transactional statement is used (tables hold tens of rows). Each migration starts with `SET LOCAL lock_timeout = '5s'` so DDL fails fast instead of queueing behind, and blocking, API readers. A migration never contains seed data (separation of concerns; seed re-runs, migrations do not). |
 | Migrator Job as a whole | Migrations first, then seed, as separate transactions; if the seed fails the schema stays migrated (expand/contract keeps the previous API image compatible) and the Job fails/retries; the seed is idempotent so retry is safe. |
 | Any endpoint that issues more than one query for one response | **One transaction** (see Isolation). A use case never combines results of queries made in different transactions. |
-| Single-statement reads (`/career`, `/projects`, `/story-passages`, and `/tech-stack` if written as one join) | One statement is already atomic and sees one snapshot; no explicit transaction needed. |
+| Single-statement reads (`/career`, `/projects`, and `/tech-stack` if written as one join) | One statement is already atomic and sees one snapshot; no explicit transaction needed. |
 | Writes from the API | None. The runtime role cannot write (section 8); there is no multi-statement write path outside seed and migrations. |
 
 ### Consistency
@@ -294,7 +279,7 @@ Default PostgreSQL level is READ COMMITTED, where each statement gets a new snap
 |---|---|---|
 | `GET /hero`: profile row + primary education row (+ any count or derived value used in the same response) | `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY` | Both reads must come from the **same snapshot**: with READ COMMITTED a seed commit between the two statements could return a new location with the old education (or `education: null`). REPEATABLE READ gives one snapshot for the whole transaction; READ ONLY lets it run without serialization failures or write locks. |
 | `GET /tech-stack` as two queries (categories, then skills) | same: `REPEATABLE READ, READ ONLY` | A skill must never reference a category absent from the same response. Writing it as one join/one statement is an acceptable alternative with the same guarantee. |
-| `/career`, `/projects`, `/story-passages` (one statement) | autocommit, READ COMMITTED | One statement = one snapshot. |
+| `/career`, `/projects` (one statement) | autocommit, READ COMMITTED | One statement = one snapshot. |
 | `/readyz` (`SELECT 1` + migrations-applied read) | autocommit, READ COMMITTED, no cache | Independent checks; no consistency requirement between them. |
 | Seed | `READ COMMITTED` + `pg_advisory_xact_lock` | The advisory lock serializes concurrent seeds (so no write skew or lost updates between Jobs); no concurrent writers exist otherwise. SERIALIZABLE is not needed and would only add retry logic. |
 | Migration | default level; DDL takes `ACCESS EXCLUSIVE` locks briefly, bounded by `lock_timeout` | Tables are tiny; readers wait milliseconds. |
@@ -327,7 +312,7 @@ Cache keys/TTLs in this design: none in the data layer. Layers: HTTP (API) 60 s 
 
 ## 12. Data section for each story's design.md
 
-Copy the relevant block into the story `design.md` (section "Data"). Suggested story order for data dependencies: foundation -> career -> hero (hero reads `career-entries`); tech stack, projects, story are independent of each other.
+Copy the relevant block into the story `design.md` (section "Data"). Suggested story order for data dependencies: foundation -> career -> hero (hero reads `career-entries`); tech stack and projects are independent of each other.
 
 **[FEATURE] API and database foundation**
 - Creates: no content table. Migration `0001`: conventions, ro-role grants (section 8 item 2), `REVOKE ... FROM PUBLIC`. Seed runner skeleton (transaction, advisory lock, validators, `SEED_PROFILE`, idempotency test harness). Both pools wired (owner for migrator, ro for API); `/readyz` = `SELECT 1` + migrations-applied read.
@@ -351,10 +336,6 @@ Copy the relevant block into the story `design.md` (section "Data"). Suggested s
 **[FEATURE] Projects from API (with bucket images)**
 - Tables: `projects` (image columns inline). Seed: 5 rows (`project-synit`, `project-aesthetic`, `project-health-check`, `project-workshop-devops`, `project-nlw-agents-web`), `is_featured` true for the first two, images NULL until uploaded. Query: `ORDER BY sort_order`.
 - Checks: `''` links stored as NULL; image all-or-none; URL validators; with images present the seed rejects URLs outside `ASSETS_BASE_URL`. Depends on the bucket feature only for non-NULL images.
-
-**[FEATURE] Pinned scroll story section**
-- Tables: `story-passages`. Seed: passage texts from the owner (OQ-2 open); development profile has placeholders. Query: `ORDER BY sort_order`; an empty table is valid (`passages: []`, section omitted).
-- Checks: N passages come back in order; 0 rows -> empty array; > 20 rejected by the seed validator.
 
 **[FEATURE] Image bucket / Deploy and environment wiring (no schema change)**
 - Data inputs: `ASSETS_BASE_URL` for the seed validator; Secret `portfolio-api` with the ro `DATABASE_URL`, Secret for the migrator with the owner `DATABASE_URL`; ro role provisioning (retention.md section 5). Seed run is a PreSync Job after the images exist so URLs are not NULL in production.

@@ -12,7 +12,7 @@
 |---|---|---|---|
 | U1 `GET /hero` | profile + primary `EDUCATION` career entry (dependent read) | both values from one snapshot | `REPEATABLE READ, READ ONLY` transaction, or one joined statement under `READ COMMITTED` |
 | U2 `GET /tech-stack` | categories + skills | one snapshot (no skill of a category deleted mid-seed) | `REPEATABLE READ, READ ONLY` (or one statement) |
-| U3 `GET /career`, `/projects`, `/story-passages` | single statement | statement-level consistency | `READ COMMITTED` (default) |
+| U3 `GET /career`, `/projects` (`/story-passages` removed 2026-12-02, EOB-361) | single statement | statement-level consistency | `READ COMMITTED` (default) |
 | U4 seed | clear flags, upsert x N tables, delete stale rows, deferred unique check at COMMIT | all-or-nothing; serialized against a concurrent Job | `READ COMMITTED` + `pg_advisory_xact_lock` (the lock removes concurrent writers, so `SERIALIZABLE` would only add retry handling without benefit) |
 | U5 migration | DDL per migration | each migration atomic (PG DDL is transactional); reversible | one transaction per migration, `lock_timeout` set |
 

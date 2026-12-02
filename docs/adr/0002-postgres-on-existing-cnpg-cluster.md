@@ -4,7 +4,7 @@
 - Date: 2026-11-28
 
 ## Context
-Content (hero facts, tech stack, career, projects, story passages) must come from a database (G1). The infra repo already runs a CloudNativePG cluster `pg-main` (ns `databases`, Postgres 17, 1 instance, 10Gi local-path PVC on the node boot volume, Barman backups to OCI Object Storage). The Job `provision-portfolio` created database `eobryandev-portifolio` owned by role `eobryandev_portifolio_app` (CONNECTION LIMIT 20, `statement_timeout = 30s`). Its credential is in Secret `portfolio-db` (ns `databases`).
+Content (hero facts, tech stack, career, projects, story passages; story passages removed 2026-12-02, EOB-361) must come from a database (G1). The infra repo already runs a CloudNativePG cluster `pg-main` (ns `databases`, Postgres 17, 1 instance, 10Gi local-path PVC on the node boot volume, Barman backups to OCI Object Storage). The Job `provision-portfolio` created database `eobryandev-portifolio` owned by role `eobryandev_portifolio_app` (CONNECTION LIMIT 20, `statement_timeout = 30s`). Its credential is in Secret `portfolio-db` (ns `databases`).
 
 ## Decision
 - apps/api uses that database. No new data technology and no Redis: content is tens of rows, and caching happens in the web layer (ADR 0007, docs/data/schema.md section 11).

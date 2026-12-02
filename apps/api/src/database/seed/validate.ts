@@ -11,7 +11,6 @@ const CONTROL_NOT_NEWLINE = /[^\P{Cc}\n]/u;
 const FORMAT_CHAR = /\p{Cf}/u;
 const WHITESPACE = /\s/u;
 const ISO_MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])-01$/;
-export const MAX_STORY_PASSAGES = 20;
 const MAX_URL_LENGTH = 1024;
 
 function length(value: string): number {

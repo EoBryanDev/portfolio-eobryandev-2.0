@@ -69,12 +69,6 @@ export interface ISeedProjectRow extends ISeedImage {
   sort_order: number;
 }
 
-export interface ISeedStoryPassageRow {
-  slug: string;
-  text: string;
-  sort_order: number;
-}
-
 export interface ISeedData {
   readonly profile: TSeedProfile;
   readonly profiles: readonly ISeedProfileRow[];
@@ -82,7 +76,6 @@ export interface ISeedData {
   readonly techCategories: readonly ISeedTechCategoryRow[];
   readonly techSkills: readonly ISeedTechSkillRow[];
   readonly projects: readonly ISeedProjectRow[];
-  readonly storyPassages: readonly ISeedStoryPassageRow[];
 }
 
 export interface ISeedContext {

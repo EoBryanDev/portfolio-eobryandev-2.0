@@ -10,7 +10,6 @@ import {
 import { CareerSection } from '@/content/sections/career';
 import { HeroSection } from '@/content/sections/hero';
 import { ProjectsSection } from '@/content/sections/projects';
-import { StorySectionGate } from '@/content/sections/story';
 import { TechStackSection } from '@/content/sections/tech-stack';
 
 export default async function Home() {
@@ -25,9 +24,6 @@ export default async function Home() {
           <HeroSection />
         </Suspense>
         <PersonaWords />
-        <Suspense fallback={null}>
-          <StorySectionGate />
-        </Suspense>
         <Suspense fallback={<TechStackSkeleton />}>
           <TechStackSection />
         </Suspense>

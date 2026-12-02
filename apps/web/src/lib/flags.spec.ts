@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('flags', () => {
   it('defaults to off when variables are missing', () => {
-    expect(getFlags()).toEqual({ storySection: false, contentApi: false });
+    expect(getFlags()).toEqual({ contentApi: false });
   });
 
   it.each(['true', 'TRUE', '1', 'on'])('treats %s as on', (v) => {
@@ -21,9 +21,6 @@ describe('flags', () => {
   );
 
   it('reads the environment at call time, not import time', () => {
-    expect(getFlags().storySection).toBe(false);
-    vi.stubEnv('FEATURE_STORY_SECTION', 'true');
-    expect(getFlags().storySection).toBe(true);
     expect(getFlags().contentApi).toBe(false);
     vi.stubEnv('FEATURE_CONTENT_API', 'true');
     expect(getFlags().contentApi).toBe(true);

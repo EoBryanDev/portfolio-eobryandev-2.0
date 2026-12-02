@@ -7,7 +7,7 @@
 The API is read-only, cluster-internal (ADR 0008) and has one consumer (web SSR). A future admin or external consumers may need parallel versions. Health endpoints must stay at stable root paths for probes. The user wants versioning in a request header, as in Spring Framework 7 (`ApiVersionConfigurer.useRequestHeader("X-API-Version")` with a default version and a list of supported versions).
 
 ## Decision
-- **Paths have no prefix and no version:** `/hero`, `/tech-stack`, `/career`, `/projects`, `/story-passages`; `/healthz`, `/readyz` at the root too. Base URL `http://portfolio-api.apps.svc.cluster.local`.
+- **Paths have no prefix and no version:** `/hero`, `/tech-stack`, `/career`, `/projects` (`/story-passages` removed 2026-12-02, EOB-361); `/healthz`, `/readyz` at the root too. Base URL `http://portfolio-api.apps.svc.cluster.local`.
 - **Header `X-API-Version`** selects the behavior (response shape and rules) of a content endpoint:
   - Format: a major version with an optional minor, `^[0-9]{1,3}(\.[0-9]{1,3})?$`. `1` and `1.0` are equal.
   - Absent header: the default version `1` is used (Spring `setDefaultVersion("1")`).

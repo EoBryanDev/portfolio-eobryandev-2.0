@@ -1,10 +1,8 @@
 import type { ISeedData } from '../../types';
-import { DEVELOPMENT_STORY_PASSAGES } from '../development/story-passages';
 import { seedData as production } from '../production';
 
-/** Production content plus `dev-` story passage placeholders (the runner refuses `dev-` slugs in production). */
+/** Production content with the profile set. */
 export const seedData: ISeedData = {
   ...production,
   profile: 'ci',
-  storyPassages: DEVELOPMENT_STORY_PASSAGES,
 };

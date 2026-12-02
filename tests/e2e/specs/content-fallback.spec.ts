@@ -31,7 +31,6 @@ function runWeb(name: string, port: number, env: Record<string, string>) {
     PORT: '3000',
     HOSTNAME: '0.0.0.0',
     FEATURE_CONTENT_API: 'true',
-    FEATURE_STORY_SECTION: 'true',
     API_TIMEOUT_MS: '1500',
     CONTENT_REVALIDATE_SECONDS: '0',
     // readContentEnv fails without it and every section falls back (kind "config").
@@ -93,7 +92,7 @@ test.describe
       }
     });
 
-    test('API fully down: 200 <= 2.0 s, static parts render, unavailable cards, no story', async ({
+    test('API fully down: 200 <= 2.0 s, static parts render, unavailable cards', async ({
       page,
     }) => {
       // Unreachable host instead of stopping the shared `api`: other spec files run in
@@ -123,7 +122,6 @@ test.describe
           sec.getByRole('link', { name: 'Tentar novamente' }),
         ).toBeVisible();
       }
-      await expect(page.locator('#story')).toHaveCount(0);
     });
 
     test('one path 503: only Projects falls back; retry recovers', async ({
