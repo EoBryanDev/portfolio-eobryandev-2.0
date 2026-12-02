@@ -238,14 +238,13 @@ test.describe('headers and request id', () => {
   });
 });
 
-// EOB-340: the five content endpoints against the built image seeded with the `ci` profile
-// (production content plus 3 `dev-` story passages).
+// EOB-340: the four content endpoints against the built image seeded with the `ci` profile
+// (production content).
 const CONTENT: ReadonlyArray<readonly [string, string]> = [
   ['/hero', 'Hero'],
   ['/career', 'Career'],
   ['/tech-stack', 'TechStack'],
   ['/projects', 'Projects'],
-  ['/story-passages', 'StoryPassages'],
 ];
 
 test.describe('content endpoints', () => {
@@ -295,16 +294,4 @@ test.describe('content endpoints', () => {
       });
     });
   }
-
-  test('story passages: the ci profile serves exactly 3 dev- passages', async ({
-    request,
-  }) => {
-    const body = (await (await request.get('/story-passages')).json()) as {
-      passages: Array<{ id: string; order: number }>;
-    };
-    expect(body.passages).toHaveLength(3);
-    expect(body.passages.every((p) => p.id.startsWith('dev-'))).toBe(true);
-    const orders = body.passages.map((p) => p.order);
-    expect([...orders].sort((x, y) => x - y)).toEqual(orders);
-  });
 });

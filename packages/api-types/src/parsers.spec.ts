@@ -4,7 +4,6 @@ import {
   parseCareer,
   parseHero,
   parseProjects,
-  parseStoryPassages,
   parseTechStack,
 } from './parsers';
 
@@ -260,37 +259,5 @@ describe('parseProjects', () => {
     expect(
       parseProjects({ projects: [withImage] }, options).projects[0]?.image,
     ).toEqual(withImage?.image);
-  });
-});
-
-describe('parseStoryPassages', () => {
-  const passage = CI_FIXTURES.storyPassages.passages[0];
-
-  it('accepts ci and the empty production shape', () => {
-    expect(parseStoryPassages(CI_FIXTURES.storyPassages)).toEqual(
-      CI_FIXTURES.storyPassages,
-    );
-    expect(
-      parseStoryPassages(PRODUCTION_FIXTURES.storyPassages).passages,
-    ).toEqual([]);
-  });
-
-  it('rejects extra, missing, wrong type and empty text', () => {
-    expectError(
-      () => parseStoryPassages({ passages: [{ ...passage, x: 1 }] }),
-      'StoryPassage',
-      '$.passages[0]',
-    );
-    expectError(() => parseStoryPassages({}), 'StoryPassages', '$.passages');
-    expectError(
-      () => parseStoryPassages({ passages: [{ ...passage, order: '1' }] }),
-      'StoryPassage',
-      '$.passages[0].order',
-    );
-    expectError(
-      () => parseStoryPassages({ passages: [{ ...passage, text: '' }] }),
-      'StoryPassage',
-      '$.passages[0].text',
-    );
   });
 });

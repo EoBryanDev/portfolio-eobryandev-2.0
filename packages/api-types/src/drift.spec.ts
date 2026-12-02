@@ -8,7 +8,6 @@ import {
   parseCareer,
   parseHero,
   parseProjects,
-  parseStoryPassages,
   parseTechStack,
 } from './parsers';
 import { SCHEMA_ENUMS, SCHEMA_KEYS } from './schema-keys';
@@ -38,7 +37,7 @@ function validator(name: string): ValidateFunction {
   return validate;
 }
 
-const ROOTS = ['Hero', 'TechStack', 'Career', 'Projects', 'StoryPassages'];
+const ROOTS = ['Hero', 'TechStack', 'Career', 'Projects'];
 
 function refName(node: IOpenApiSchema): string | undefined {
   return node.$ref?.replace('#/components/schemas/', '');
@@ -119,14 +118,12 @@ const parsers: Record<string, (input: unknown) => unknown> = {
   TechStack: parseTechStack,
   Career: parseCareer,
   Projects: (input) => parseProjects(input, options),
-  StoryPassages: parseStoryPassages,
 };
 const fixtureKey: Record<string, keyof typeof CI_FIXTURES> = {
   Hero: 'hero',
   TechStack: 'techStack',
   Career: 'career',
   Projects: 'projects',
-  StoryPassages: 'storyPassages',
 };
 
 type TJson = Record<string, unknown> | unknown[];

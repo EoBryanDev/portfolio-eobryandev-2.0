@@ -2,7 +2,7 @@ Existing cards EOB-283/284 (done) are superseded. `NEW-n` are cards the orchestr
 
 ## 1. Web and shared types (frontend)
 
-- [ ] NEW-1 Remove `StorySection`, `StorySectionGate` and specs, the story path/parser in `apps/web/src/lib/content`, the `storySection` flag and its spec, the gate in `page.tsx` and `page.spec.tsx`, `tests/e2e/specs/story.spec.ts`, story cases in `content-fallback.spec.ts`, `tests/e2e/compose.ephemeral.yaml` (`FEATURE_STORY_SECTION`), and the StoryPassages parts of `packages/api-types` (types, parsers, schema keys, fixtures, drift/parsers specs)
+- [x] NEW-1 Remove `StorySection`, `StorySectionGate` and specs, the story path/parser in `apps/web/src/lib/content`, the `storySection` flag and its spec, the gate in `page.tsx` and `page.spec.tsx`, `tests/e2e/specs/story.spec.ts`, story cases in `content-fallback.spec.ts`, `tests/e2e/compose.ephemeral.yaml` (`FEATURE_STORY_SECTION`), and the StoryPassages parts of `packages/api-types` (types, parsers, schema keys, fixtures, drift/parsers specs)
 
 ## 2. API and database (backend, dba)
 
