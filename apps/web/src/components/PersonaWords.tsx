@@ -55,16 +55,21 @@ export function PersonaWords() {
 
         let index = 0;
         let locked = false;
+        // ScrollTrigger runs onEnter/onLeave synchronously on its first
+        // refresh (page loaded already inside or past the section), before
+        // the Observer exists. The callbacks are inert until it does; the
+        // initial onScroll() call below takes over the starting position.
+        let ready = false;
 
         const trigger = ScrollTrigger.create({
           trigger: containerRef.current,
           start: 'top top',
           end: `+=${PIN_LENGTH}`,
           pin: true,
-          onEnter: (self) => engage(self, 1),
-          onEnterBack: (self) => engage(self, -1),
-          onLeave: () => observer.disable(),
-          onLeaveBack: () => observer.disable(),
+          onEnter: (self) => ready && engage(self, 1),
+          onEnterBack: (self) => ready && engage(self, -1),
+          onLeave: () => ready && observer.disable(),
+          onLeaveBack: () => ready && observer.disable(),
         });
 
         // Hands scrolling back to the browser just past the pinned range.
@@ -169,6 +174,7 @@ export function PersonaWords() {
           },
         });
         observer.disable();
+        ready = true;
 
         function engage(self: ScrollTrigger, dir: 1 | -1) {
           if (observer.isEnabled) return;
