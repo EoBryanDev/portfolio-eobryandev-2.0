@@ -25,7 +25,6 @@ const SCHEMAS: Record<string, string> = {
   '/career': 'Career',
   '/tech-stack': 'TechStack',
   '/projects': 'Projects',
-  '/story-passages': 'StoryPassages',
 };
 const ALLOW = 'GET, HEAD, OPTIONS';
 

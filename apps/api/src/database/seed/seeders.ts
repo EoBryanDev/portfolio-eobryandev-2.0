@@ -5,7 +5,6 @@ import type {
   ISeedData,
   ISeedProfileRow,
   ISeedProjectRow,
-  ISeedStoryPassageRow,
   ISeedTechCategoryRow,
   ISeedTechSkillRow,
   IViolation,
@@ -16,7 +15,6 @@ import {
   integerRule,
   linkRule,
   listRule,
-  MAX_STORY_PASSAGES,
   monthRule,
   nullableTextRule,
   safeKey,
@@ -328,33 +326,11 @@ const projects = defineSeeder<ISeedProjectRow>({
   },
 });
 
-const storyPassages = defineSeeder<ISeedStoryPassageRow>({
-  table: 'story-passages',
-  keyColumns: ['slug'],
-  valueColumns: ['text', 'sort_order'],
-  rows: (d) => d.storyPassages,
-  validate(rows, out, ctx) {
-    out.check(
-      '*',
-      'count',
-      rows.length > MAX_STORY_PASSAGES
-        ? `max-${MAX_STORY_PASSAGES}`
-        : undefined,
-    );
-    out.check('*', 'sort_order', sortOrderRule(rows.map((r) => r.sort_order)));
-    keyed(rows, out, ctx, (r, k) => {
-      out.check(k, 'text', textRule(r.text, 1, 600));
-      out.check(k, 'sort_order', integerRule(r.sort_order, 1));
-    });
-  },
-});
-
-/** Fixed order (FK `tech-skills -> tech-categories`): career, profiles, categories, skills, projects, passages. */
+/** Fixed order (FK `tech-skills -> tech-categories`): career, profiles, categories, skills, projects. */
 export const SEEDERS: readonly ISeeder[] = [
   careerEntries,
   profiles,
   techCategories,
   techSkills,
   projects,
-  storyPassages,
 ];

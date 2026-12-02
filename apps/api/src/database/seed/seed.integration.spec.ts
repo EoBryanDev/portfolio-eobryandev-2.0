@@ -20,7 +20,6 @@ const TABLES = [
   'tech-categories',
   'tech-skills',
   'projects',
-  'story-passages',
 ] as const;
 
 async function dump(db: Kysely<IDatabase>): Promise<string> {
@@ -53,7 +52,7 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
 
   it('inserts everything, then a second run changes nothing', async () => {
     const first = await runSeed(db, makeSeedData(), CTX);
-    expect(first.reduce((n, c) => n + c.inserted, 0)).toBe(12);
+    expect(first.reduce((n, c) => n + c.inserted, 0)).toBe(10);
     const before = await dump(db);
 
     const second = await runSeed(db, makeSeedData(), CTX);
@@ -70,18 +69,13 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
     const next = {
       ...data,
       projects: [changed, data.projects[1]],
-      storyPassages: [data.storyPassages[0]],
       techSkills: data.techSkills.slice(0, 2),
       techCategories: [data.techCategories[0]],
     } as typeof data;
     const counts = await runSeed(db, next, CTX);
     const by = Object.fromEntries(counts.map((c) => [c.table, c]));
     expect(by.projects).toMatchObject({ inserted: 0, updated: 1, deleted: 0 });
-    expect(by['story-passages']).toMatchObject({ deleted: 1 });
     expect(by['tech-categories']).toMatchObject({ deleted: 1 });
-    const { rows } = await sql<{ slug: string }>`
-      SELECT slug FROM "story-passages"`.execute(db);
-    expect(rows).toEqual([{ slug: 'p-one' }]);
     const skills = await sql`SELECT 1 FROM "tech-skills"`.execute(db);
     expect(skills.rows).toHaveLength(2);
   });
@@ -192,25 +186,6 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
     },
   );
 
-  it('switching from the ci profile to production deletes the stale dev- passages', async () => {
-    await runSeed(db, ciSeed, {
-      profile: 'ci',
-      assetsBaseUrl: CTX.assetsBaseUrl,
-    });
-    const n = async () =>
-      (
-        await sql<{
-          n: string;
-        }>`SELECT count(*)::text AS n FROM "story-passages"`.execute(db)
-      ).rows[0]?.n;
-    expect(Number(await n())).toBeGreaterThan(0);
-    await runSeed(db, productionSeed, {
-      profile: 'production',
-      assetsBaseUrl: CTX.assetsBaseUrl,
-    });
-    expect(await n()).toBe('0');
-  });
-
   describe('bad-data matrix: nothing written, no value echoed', () => {
     const SECRET = 'ZZSECRETVALUE';
     const cases: [
@@ -285,23 +260,10 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
         },
       ],
       [
-        'more than 20 passages',
-        (d) => {
-          (d as { storyPassages: unknown }).storyPassages = Array.from(
-            { length: 21 },
-            (_, i) => ({
-              slug: `p-${i + 1}`,
-              text: `${SECRET} ${i}`,
-              sort_order: i + 1,
-            }),
-          );
-        },
-      ],
-      [
         'dev- slug in production',
         (d) => {
           (d as { profile: TSeedProfile }).profile = 'production';
-          must(d.storyPassages[0]).slug = 'dev-one';
+          must(d.projects[0]).slug = 'dev-one';
         },
         'production',
       ],
