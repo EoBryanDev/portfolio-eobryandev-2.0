@@ -2,12 +2,14 @@
 
 Epic: [EPIC] Portfolio Profissional (Linear P-EOB-5). Status: revised for scope gate (user decisions applied).
 
+Update 2026-12-02 (owner decision, EOB-361): the pinned story section was removed from the product. FR-2, FR-2a, FR-3, G2, feature 8, A7 to A9, R7 and OQ-2 are withdrawn; IDs are kept so references stay stable.
+
 ## 1. Problem
 The portfolio is a static Next.js landing page. All content (location, role, education, tech stack, career, projects, images) is hardcoded in components, so any content change needs a code change and a redeploy. There is no backend, no database, and no managed place for images.
 
 ## 2. Goals
 - G1. Content shown on the site is loaded from an API backed by a database, not hardcoded.
-- G2. Add a new pinned scroll-storytelling section whose passages come from the API.
+- G2. (Removed 2026-12-02, EOB-361: the story section was dropped.)
 - G3. Static images are served from the owner's object storage; the database stores their URL.
 - G4. Visitors see the same look and behavior as today (same design, pt-BR copy), now data-driven.
 - G5. Content is loaded from seed data (no manual database edits needed to reproduce a full site).
@@ -39,24 +41,8 @@ The Hero shows location, role/function and an education summary from the API. Th
 - Given the API values are changed in the data, When the page is reloaded, Then the Hero shows the new values with no code change.
 - Given the API is unreachable, When the page is opened, Then the page still loads and the Hero shows a discreet unavailability message instead of a crash (see FR-12).
 
-### FR-2 Pinned story section (new)
-A new section sits right after the existing GSAP pinned section (PersonaWords) and before Tech Stack. It is pinned while the visitor scrolls through ONE single linear scrubbed scroll that reveals each text passage in sequence. No snapping.
-- Given the home page is rendered, When the sections are listed in page order, Then the new pinned section appears immediately after PersonaWords and before Tech Stack.
-- Given the section reaches the top of the viewport, When the visitor scrolls, Then the section stays pinned until all passages have been shown.
-- Given the section is pinned, When the visitor scrolls forward, Then passages appear one after another in the order set by the API, driven by scroll position (scrubbed).
-- Given the visitor scrolls back, When the scroll moves up, Then the animation reverses smoothly.
-- Given the visitor stops mid-scroll, When no input occurs, Then the scroll does not snap to a passage boundary.
-- Given the API returns N passages, When the section renders, Then the scroll length adapts to N and the section has exactly one scroll trigger sequence.
-- Given the API returns zero passages, When the page renders, Then the section is not rendered and does not leave an empty pinned gap.
-
-### FR-2a Reduced motion and mobile
-- Given the visitor prefers reduced motion, When the story section renders, Then passages are shown as a static list in order, with no pin or scrub.
-- Given a mobile viewport, When the visitor scrolls the story section, Then the same pinned scrubbed behavior as desktop applies.
-
-### FR-3 Story passage content from API
-Passage texts (and their order) come from the API.
-- Given the API has passages with an order value, When the section renders, Then texts appear in ascending order.
-- Given a passage text is edited in the data, When the page is reloaded, Then the new text is shown.
+### FR-2, FR-2a, FR-3 Story section and passages (removed 2026-12-02, EOB-361)
+The pinned story section, its reduced-motion and mobile rules and the passage content from the API were withdrawn by owner decision.
 
 ### FR-4 Tech stack from API
 The tech stack section (categories, skills, level) comes from the API, keeping today's grouping and expand/collapse behavior.
@@ -87,8 +73,8 @@ The public API only exposes read operations for the content above.
 - Given a public client, When it requests content endpoints with GET, Then it receives the content as JSON.
 
 ### FR-9 Seeded data
-The database is populated from seed data that reproduces today's content plus the new passages.
-- Given an empty database, When the seed runs, Then all FR-1 to FR-7 content exists and the site renders equivalent to today (plus the new section).
+The database is populated from seed data that reproduces today's content .
+- Given an empty database, When the seed runs, Then all FR-1 to FR-7 content exists and the site renders equivalent to today.
 - Given the seed runs twice, When it finishes, Then no duplicate records exist (idempotent).
 
 ### FR-10 Monorepo and unchanged experience
@@ -112,7 +98,7 @@ The database is populated from seed data that reproduces today's content plus th
 5. [FEATURE] Tech stack from API
 6. [FEATURE] Career timeline from API
 7. [FEATURE] Projects from API (with bucket images)
-8. [FEATURE] Pinned scroll story section (new, texts from API)
+8. (Removed 2026-12-02, EOB-361) Pinned scroll story section
 9. [FEATURE] Deploy and environment wiring (API deploy, web-to-API config)
 
 ## 8. Assumptions
@@ -121,9 +107,9 @@ The database is populated from seed data that reproduces today's content plus th
 - A4. The existing content in components is the seed source of truth.
 - A5. Hero portrait and project images (today in /public or external) will be uploaded to the bucket by the owner or via a one-off step.
 - A6. Content changes after launch happen through seed/migration updates and a redeploy of the data, acceptable until an admin exists.
-- A7. (decided) The new section goes right after PersonaWords, before Tech Stack.
-- A8. Reduced-motion visitors get a static ordered list instead of the pinned scrub.
-- A9. Mobile uses the same pinned scrub as desktop.
+- A7. (Removed 2026-12-02, EOB-361: story section dropped.)
+- A8. (Removed 2026-12-02, EOB-361.)
+- A9. (Removed 2026-12-02, EOB-361.)
 - A10. Footer social links and the hero name/marquee stay static for now (not from the API).
 - A11. PersonaWords content stays static.
 - A12. Acceptance of the epic is in production.
@@ -135,10 +121,10 @@ The database is populated from seed data that reproduces today's content plus th
 - R4. Infra apply is gated; the images feature is blocked until the infra gate is approved.
 - R5. Monorepo migration disrupts existing tests, CI and Docker build.
 - R6. Public bucket exposes everything uploaded to it; only intended public assets may go there.
-- R7. Existing GSAP section and the new one could conflict visually or in scroll behavior.
+- R7. (Removed 2026-12-02, EOB-361: only PersonaWords uses a pinned scroll.)
 
 ## 10. Open questions (functional)
-- OQ-2 (open, blocks seeding). What are the passage texts of the new story section and how many? The user must supply them before the seed is finalized. Until then, placeholder texts may be used in development only.
+- OQ-2 (withdrawn 2026-12-02, EOB-361: no story section, no passage texts needed).
 
 ### Closed
 - OQ-1: placement is right after PersonaWords, before Tech Stack (user decision; A7).

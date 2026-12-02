@@ -6,29 +6,8 @@ Source for the UI section of each story's `design.md`. Reuses the existing desig
 - Background `#121212` (`bg-background`), text `#FFFFFF`, accent `#318CE7` (`text-primary`), glass card `bg-white/3 border-white/10 backdrop-blur-md rounded-2xl`, spacing base 8pt, Lucide icons stroke 1.5.
 - Secondary text: `text-neutral-400` (#A3A3A3, about 7.6:1 on #121212, passes AA). Do NOT use `neutral-500` (about 4.2:1) or `neutral-600` (about 2.4:1) for meaningful text; use them only for decorative marks.
 
-## 2. New pinned story section ("StorySection")
-Placement: directly after PersonaWords, before Tech Stack. Visually distinct from PersonaWords so the two pins do not read as one: no particles, left-aligned reading column, smaller type, passage counter.
-
-Layout (desktop >= 1024px): full-viewport (100svh) stage, content column max-w-3xl centered, passage in `text-3xl lg:text-5xl font-bold leading-tight tracking-tight`, current passage at full white, previous passages stay stacked above at `opacity 0.25` (reading trail, max 2 visible), a thin 2px accent progress line on the left (`bg-primary`, height scrubbed 0-100%), counter `03 / 07` in `text-sm text-neutral-400 font-mono`.
-Tablet (640-1023px): same, `text-2xl md:text-4xl`, padding px-8.
-Mobile (< 640px): same pinned scrub (FR-2a), `text-2xl`, px-6, progress line moves to a top 2px horizontal bar below the header, trail limited to 1 previous passage. Use `100svh` (not `vh`) to avoid address-bar jumps; `ScrollTrigger.config({ ignoreMobileResize: true })`.
-
-### Motion spec (one linear scrub)
-- ONE `gsap.timeline` with ONE ScrollTrigger: `trigger: section, start: 'top top', end: '+=' + N * 80 + '%', pin: true, scrub: 1, snap: none, invalidateOnRefresh: true`. `ease: 'none'` on the master timeline (linear mapping scroll to progress). No snapping (FR-2).
-- Each passage owns an equal timeline slice of 1 unit: in 0.25 (opacity 0 to 1, y 24 to 0, `power2.out`), hold 0.5, out 0.25 (opacity 1 to 0.25 trail, y 0 to -24, `power2.in`). The last passage does not fade out; it holds until unpin.
-- Entering: before pin, section is static, first passage hidden, counter `01 / N`, line at 0. Pin begins at top. Exiting: after last passage holds, unpin and the section scrolls away normally into Tech Stack (the last passage stays visible, no empty gap).
-- Reverse is automatic via scrub. N = passages from the API; scroll length = N * 80% viewport; N = 0 renders nothing (no pin spacer); N = 1 still pins for 80%.
-- Never animate layout properties; only opacity and transform. Update the progress line with `scaleY` / `scaleX`.
-- Coexistence with PersonaWords (R7): both use their own ScrollTrigger; create StorySection triggers after PersonaWords so pin spacers are measured in order; `ScrollTrigger.refresh()` after data arrives (API content changes height). Pin spacer padding must not add gap between the two sections.
-
-### Reduced motion (`prefers-reduced-motion: reduce`)
-No pin, no scrub, no counter, no progress line. Passages rendered as a static ordered list (`<ol>`), each in a block with py-8, border-t `border-white/10`, same typography (text-2xl md:text-4xl), fully opaque. Section height is natural. Use `gsap.matchMedia()` to branch and render the list server-side so it also works without JS.
-
-### Accessibility
-- All passages are in the DOM at all times as an `<ol>` inside `<section aria-labelledby>` with a visually hidden `<h2>` ("Minha historia"); passages visually hidden by opacity stay readable by screen readers (do not use `display:none`/`aria-hidden`), so SR users get the full text without scrolling.
-- Visual counter is `aria-hidden`. Contrast: white on #121212 (about 18:1); trail at opacity 0.25 is decorative (the text is duplicated as current).
-- No keyboard trap: pin is scroll-driven, keyboard scroll (Space, PageDown, arrows) works. Focus is not moved.
-- Text at 200% zoom and 320px width must not clip; use `min-h-svh` and allow the column to wrap.
+## 2. Pinned story section (removed 2026-12-02)
+The pinned story section (StorySection), its motion spec, reduced-motion list and accessibility notes were removed with the product decision of EOB-361. PersonaWords stays the only pinned scroll section; later numbering is unchanged.
 
 ## 3. Loading and graceful fallback (FR-1, FR-12)
 Principle: a fallback is local to its section; never a full-page error. Static parts always render. Use SSR/streaming with Suspense so first paint is not blocked (R2).
@@ -39,12 +18,10 @@ Skeleton blocks use `bg-white/5 rounded-md` with a slow pulse (`animate-pulse`, 
 - Tech Stack: three category cards (glass) with a `h-6 w-32` title and `h-4 w-48` subtitle, collapsed.
 - Career: timeline line stays; 3 card skeletons alternating left/right (`h-40`), dots rendered as hollow accent rings.
 - Projects: 4 cards, media area at the final aspect ratio, title `h-7 w-3/4`, 3 text lines, 3 tag pills.
-- Story: nothing rendered until data resolves (no pin spacer is created while loading; the section mounts when N >= 1).
 
 ### Unavailable state ("temporariamente indisponivel")
 - Section-level (Tech Stack, Career, Projects): in place of the grid, one centered glass card, max-w-md, p-8: Lucide `CloudOff` 24px `text-neutral-400`, heading `text-base font-semibold text-white` "Conteudo temporariamente indisponivel", body `text-sm text-neutral-400` "Nao foi possivel carregar esta secao agora. Tente novamente em instantes.", and a text button "Tentar novamente" `text-primary text-sm font-semibold` with visible focus ring `focus-visible:ring-2 ring-primary` that re-fetches that section only (progressive enhancement: a plain reload link if no JS). Section heading/intro stay. `role="status"` (polite), not `alert`.
 - Hero inline: each field replaced by `text-sm text-neutral-400` "Indisponivel no momento" (italic not needed) preserving the row and icon at `opacity 0.6`; name, portrait, marquee unaffected. One shared retry is not shown in the Hero (discreet); the other sections' retry suffices. Role field fallback keeps the title block height with a single line "Informacao indisponivel".
-- Story section: on error render nothing (same as zero passages; no gap).
 - Recovery: successful retry cross-fades (opacity 200ms) into data, then `ScrollTrigger.refresh()`.
 
 ## 4. Project images from the bucket (FR-7)
@@ -61,4 +38,4 @@ Skeleton blocks use `bg-white/5 rounded-md` with a slow pulse (`animate-pulse`, 
 - Existing animations (reveal, expand) keep behaving; under reduced motion disable pin/scrub, pulse and fade-ins.
 
 ## 6. Mockups
-Saved in the open pencil document eobryandev.pen (local pencil app document, outside the repo). New frames only, prefix `dynamic-portfolio/`: story-desktop-states, story-mobile-states, story-reduced-motion, fallback-states, project-image-states. Passage copy is placeholder (OQ-2 open).
+Saved in the open pencil document eobryandev.pen (local pencil app document, outside the repo). New frames only, prefix `dynamic-portfolio/`: fallback-states, project-image-states. The story-* frames were deleted on 2026-12-02 (EOB-361).

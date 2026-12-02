@@ -11,7 +11,7 @@ Every section today is a `'use client'` component with hardcoded constants; GSAP
 - **Request:** fixed paths only (SR-WEB-4), header `X-API-Version: 1` sent explicitly (ADR 0010), `traceparent` propagated, no other incoming header forwarded.
 - **Cache:** each section response is cached in the Next data cache for `CONTENT_REVALIDATE_SECONDS` (300).
 - **Stale-on-error:** the cached fetch function THROWS on non-2xx, timeout (`API_TIMEOUT_MS` = 1500, no retry) or a schema mismatch. It never returns a fallback value, so the last good data keeps being served while revalidation fails. The fallback is chosen outside the cached scope; otherwise the fallback itself would be cached for 5 minutes.
-- **Fallback:** a section with an error and no cached value renders a discreet pt-BR unavailability message (Designer copy); the other sections are unaffected. Header, footer and PersonaWords never depend on the API. A story section with zero passages is not rendered (FR-2).
+- **Fallback:** a section with an error and no cached value renders a discreet pt-BR unavailability message (Designer copy); the other sections are unaffected. Header, footer and PersonaWords never depend on the API. (The story section and its zero-passages rule were removed 2026-12-02, EOB-361.)
 - **Build:** the home route is not prerendered at build time (CI has no API, and a baked fallback would be served until the first revalidation). It renders on first request, then serves from cache.
 - No HTML caching at Cloudflare in this epic (predictable freshness, no cache-poisoning surface, T-W8). No Server Actions and no rewrites (SR-WEB-3).
 

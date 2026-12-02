@@ -6,7 +6,7 @@ info:
   description: |
     Read-only API (epic "Dynamic portfolio via API", Linear P-EOB-5) that serves the
     portfolio content: hero facts, tech stack, career timeline (work and education),
-    projects and story passages. All human-readable content is pt-BR.
+    and projects. All human-readable content is pt-BR.
 
     Conventions:
     - Versioning (ADR 0010, accepted): request header `X-API-Version` selects the
@@ -58,7 +58,6 @@ tags:
   - name: tech-stack
   - name: career
   - name: projects
-  - name: story
   - name: health
 paths:
   /hero:
@@ -218,37 +217,6 @@ paths:
                     isFeatured: true
                     image: null
                     order: 1
-        '304': { $ref: '#/components/responses/NotModified' }
-        '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
-        '500': { $ref: '#/components/responses/InternalError' }
-        '503': { $ref: '#/components/responses/ServiceUnavailable' }
-  /story-passages:
-    get:
-      tags: [story]
-      operationId: getStoryPassages
-      summary: Passages of the pinned story section (FR-2, FR-3)
-      description: |
-        Passages ordered by `order` ascending. An empty array is a valid response
-        (the web then omits the section, FR-2).
-      parameters:
-        - $ref: '#/components/parameters/ApiVersion'
-        - $ref: '#/components/parameters/IfNoneMatch'
-      responses:
-        '200':
-          description: Story passages.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
-            Cache-Control: { $ref: '#/components/headers/CacheControl' }
-            X-API-Version: { $ref: '#/components/headers/XApiVersion' }
-            Vary: { $ref: '#/components/headers/Vary' }
-            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/StoryPassages' }
-              example:
-                passages:
-                  - { id: passage-01, text: Texto de exemplo um., order: 1 }
-                  - { id: passage-02, text: Texto de exemplo dois., order: 2 }
         '304': { $ref: '#/components/responses/NotModified' }
         '400': { $ref: '#/components/responses/UnsupportedApiVersion' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -630,27 +598,6 @@ components:
           type: array
           maxItems: 30
           items: { $ref: '#/components/schemas/Project' }
-    StoryPassage:
-      type: object
-      additionalProperties: false
-      required: [id, text, order]
-      properties:
-        id: { $ref: '#/components/schemas/Slug' }
-        text:
-          type: string
-          minLength: 1
-          maxLength: 600
-          description: Passage text in pt-BR (plain text, no HTML).
-        order: { $ref: '#/components/schemas/Order' }
-    StoryPassages:
-      type: object
-      additionalProperties: false
-      required: [passages]
-      properties:
-        passages:
-          type: array
-          maxItems: 20
-          items: { $ref: '#/components/schemas/StoryPassage' }
     Health:
       type: object
       additionalProperties: false
