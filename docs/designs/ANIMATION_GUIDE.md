@@ -7,11 +7,12 @@
 
 ## 2. GSAP Sticky Section (Seção 2)
 *   **Gatilho:** `ScrollTrigger`.
-*   **Comportamento:** 
-    1.  A seção "trava" (pin) na tela quando o topo atinge o viewport.
-    2.  Conforme o usuário continua o scroll, o H2 atual desaparece (fade-out/scale-down) e o próximo H2 aparece (fade-in/scale-up).
-    3.  Repetir para 4 palavras diferentes.
-    4.  Após a 4ª palavra, a seção destrava e o scroll prossegue para a Timeline.
+*   **Comportamento (um gesto = uma palavra):**
+    1.  A seção "trava" (pin) quando o topo atinge o viewport, por `palavras * 60%` da altura da viewport.
+    2.  Scroll nativo (sem hijack): `ScrollTrigger` com `snap` nos labels (`snapTo: 'labels'`, `directional: true`, `duration` curta 0.2-0.5s, `ease: power2.inOut`). Um label por palavra, no ponto em que ela está totalmente visível; nunca para no meio de um fade.
+    3.  Um gesto faz a palavra atual sair (fade-out, sobe) e a próxima entrar (fade-in) uma única vez; rolar para cima volta uma palavra.
+    4.  Após a 4ª palavra, mais um gesto destrava a seção e o scroll prossegue para a Timeline.
+*   **Reduced motion:** `gsap.matchMedia('(prefers-reduced-motion: no-preference)')` envolve toda a animação; com `reduce` as palavras aparecem como lista estática, sem pin.
 
 ## 3. Timeline Vertical (Reveal)
 *   **Animação:** Conforme o scroll desce, a linha vertical cresce e os marcos (milestones) aparecem com um efeito de `stagger` (atraso) lateral.
