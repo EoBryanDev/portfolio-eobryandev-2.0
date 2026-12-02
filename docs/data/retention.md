@@ -6,7 +6,7 @@ Epic P-EOB-5. Owner: DBA (requirements). Platform Engineering implements where/h
 
 | Data | Where | Nature |
 |---|---|---|
-| Content tables (`profiles`, `career-entries`, `tech-categories`, `tech-skills`, `projects`, `story-passages`) | database `eobryandev-portifolio` on `pg-main` | Public professional information the owner chose to publish: name is **not** stored (static in the web), city/state, job role, education institutions and years, employers and periods, skills, project descriptions and public links, story texts |
+| Content tables (`profiles`, `career-entries`, `tech-categories`, `tech-skills`, `projects`) | database `eobryandev-portifolio` on `pg-main` | Public professional information the owner chose to publish: name is **not** stored (static in the web), city/state, job role, education institutions and years, employers and periods, skills, project descriptions and public links |
 | Image objects | OCI bucket `portfolio-assets` (public read, ADR 0003) | Curated public images (portrait, project screenshots) |
 | Migration bookkeeping table | same database | Schema version only |
 | Seed data files | git (`apps/api/src/database/seed/data`) | Same content as the tables; the primary source |

@@ -11,8 +11,8 @@ Existing cards EOB-283/284 (done) are superseded. `NEW-n` are cards the orchestr
 
 ## 3. Docs, specs, design (scribe/designer)
 
-- [ ] NEW-4 Remove story passages from `docs/api/openapi.yaml`, `docs/data/*`, `docs/design/ui-notes.md`, `docs/architecture/overview.md`, `docs/scope/*`, ADR mentions, and write the MODIFIED spec deltas for `content-api` (collection list, no-passages scenario), `web-delivery` (flag wording) and `web-content` (flag wording, line 76) in this change
-- [ ] NEW-5 (designer) Delete `story-*` frames from `docs/designs/mockup.pen` through the pencil MCP
+- [x] NEW-4 Remove story passages from `docs/api/openapi.yaml`, `docs/data/*`, `docs/design/ui-notes.md`, `docs/architecture/overview.md`, `docs/scope/*`, ADR mentions, and write the MODIFIED spec deltas for `content-api` (collection list, no-passages scenario), `web-delivery` (flag wording) and `web-content` (flag wording, line 76) in this change
+- [x] NEW-5 (designer) Delete `story-*` frames from `docs/designs/mockup.pen` through the pencil MCP
 
 ## 4. Verification
 
