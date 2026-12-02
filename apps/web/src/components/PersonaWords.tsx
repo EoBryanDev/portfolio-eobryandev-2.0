@@ -63,6 +63,8 @@ export function PersonaWords() {
           pin: true,
           onEnter: (self) => engage(self, 1),
           onEnterBack: (self) => engage(self, -1),
+          onLeave: () => observer.disable(),
+          onLeaveBack: () => observer.disable(),
         });
 
         // Hands scrolling back to the browser just past the pinned range.
@@ -107,7 +109,10 @@ export function PersonaWords() {
           if (e.altKey || e.ctrlKey || e.metaKey || isInteractive(e.target)) {
             return;
           }
-          if (NEXT_KEYS.has(e.key)) {
+          if (e.key === ' ' && e.shiftKey) {
+            e.preventDefault();
+            step(-1);
+          } else if (NEXT_KEYS.has(e.key)) {
             e.preventDefault();
             step(1);
           } else if (PREV_KEYS.has(e.key)) {
@@ -167,18 +172,26 @@ export function PersonaWords() {
 
         function engage(self: ScrollTrigger, dir: 1 | -1) {
           if (observer.isEnabled) return;
+          // A jump past the range (Home/End, anchors) also fires enter
+          // callbacks; only take over when the position is really inside it.
+          const y = self.scroll();
+          if (y < self.start || y > self.end) return;
           // Move 1px inside the range so the pin holds, then take over.
           self.scroll(dir === 1 ? self.start + 1 : self.end - 1);
           locked = false;
           observer.enable();
         }
 
-        // onEnter does not fire when the scroll lands exactly on `start`
-        // (anchor links, restored scroll): catch any position inside the range.
+        // The Observer is ON only while the scroll position is inside the
+        // pinned range and OFF everywhere else (Home/End, Tab focus, anchors,
+        // scrollbar drag, momentum). Also catches landing exactly on `start`,
+        // where onEnter does not fire.
         const onScroll = () => {
-          if (observer.isEnabled) return;
           const y = trigger.scroll();
-          if (y >= trigger.start && y <= trigger.end) {
+          const inRange = y >= trigger.start && y <= trigger.end;
+          if (observer.isEnabled) {
+            if (!inRange) observer.disable();
+          } else if (inRange) {
             engage(trigger, y >= (trigger.start + trigger.end) / 2 ? -1 : 1);
           }
         };

@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 // EOB-360 / EOB-362: PersonaWords advances one word per scroll gesture.
 // Real chromium; no API needed (PersonaWords is static). Ephemeral project only.
 const COUNT = 4;
-const SETTLE_MS = 1800; // scrub 0.5 + snap max 0.5 + delay, with margin
+const SETTLE_MS = 1800; // step tween 0.6 + cooldown 0.15, with margin
 
 const opacities = (page: Page) =>
   page.evaluate(() =>
@@ -91,7 +91,6 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
         for (let i = 1; i < COUNT; i++) {
           await m.gesture(page, 1);
           const o = await opacities(page);
-          console.log(`[${m.name}] down #${i}: ${o.map((v) => v.toFixed(2))}`);
           expect(await current(page), `after down #${i}`).toBe(i);
           expect(o[i - 1]).toBeLessThan(0.01);
         }
@@ -121,6 +120,47 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
       });
     });
   }
+
+  test.describe('leaving the pinned range', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('End, Home, wheel and Space scroll natively once outside the range', async ({
+      page,
+    }) => {
+      await pinToSection(page);
+      await page.mouse.move(200, 300);
+      const y = () => page.evaluate(() => window.scrollY);
+
+      await page.keyboard.press('End');
+      await page.waitForTimeout(600);
+      const bottom = await y();
+      expect(bottom).toBeGreaterThan(1500);
+
+      // Observer must be off: wheel up and Space/PageUp scroll natively,
+      // with no jump back to the pinned section and no word stepping.
+      await page.mouse.wheel(0, -300);
+      await page.waitForTimeout(500);
+      const afterWheel = await y();
+      expect(afterWheel).toBeLessThan(bottom);
+      expect(bottom - afterWheel).toBeGreaterThan(200);
+      await page.keyboard.press('PageUp');
+      await page.waitForTimeout(500);
+      expect(await y()).toBeLessThan(afterWheel);
+      const before = await y();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(500);
+      expect(await y()).toBeGreaterThan(before);
+      expect(await current(page)).toBe(0);
+
+      await page.keyboard.press('Home');
+      await page.waitForTimeout(600);
+      expect(await y()).toBe(0);
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(600);
+      expect(await y()).toBeGreaterThan(0);
+      expect(await current(page)).toBe(0);
+    });
+  });
 
   test.describe('reduced motion', () => {
     test.use({

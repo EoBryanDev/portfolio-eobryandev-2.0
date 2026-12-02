@@ -1,6 +1,6 @@
 ## 1. Frontend
 
-- [x] NEW-1 `apps/web/src/components/PersonaWords.tsx`: labels per word, `snap` per D-360-1/2, pin length per D-360-3, `matchMedia` reduced-motion static list per D-360-4; update `PersonaWords.spec.tsx` (labels and snap config, reduced-motion render, all words present in the DOM); update `docs/designs/ANIMATION_GUIDE.md` PersonaWords section
+- [x] NEW-1 `apps/web/src/components/PersonaWords.tsx`: ScrollTrigger pin (fixed length, no scrub) plus GSAP Observer stepping one word per gesture (wheel, swipe, keys), Observer enabled only inside the pinned range, `matchMedia` reduced-motion static list per D-360-4; update `PersonaWords.spec.tsx` (pin/Observer config, leave-range disable, reduced-motion render, all words present in the DOM); update `docs/designs/ANIMATION_GUIDE.md` PersonaWords section
 
 ## 2. Verification
 

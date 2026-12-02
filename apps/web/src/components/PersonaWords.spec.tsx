@@ -7,8 +7,7 @@ const h = vi.hoisted(() => ({
   mmCalls: 0,
   revert: vi.fn(),
   set: vi.fn(),
-  create: vi.fn(),
-  observe: vi.fn(),
+  disable: vi.fn(),
   tlTo: vi.fn(),
   observerOpts: undefined as Record<string, unknown> | undefined,
   stOpts: undefined as Record<string, unknown> | undefined,
@@ -62,7 +61,7 @@ vi.mock('gsap/Observer', () => ({
       return {
         isEnabled: false,
         enable: vi.fn(),
-        disable: vi.fn(),
+        disable: h.disable,
         kill: vi.fn(),
       };
     },
@@ -126,6 +125,14 @@ describe('PersonaWords Component', () => {
     expect(h.observerOpts?.preventDefault).toBe(true);
     expect(typeof h.observerOpts?.onUp).toBe('function');
     expect(typeof h.observerOpts?.onDown).toBe('function');
+  });
+
+  it('turns the Observer off when the scroll leaves the pinned range', () => {
+    render(<PersonaWords />);
+    h.disable.mockClear();
+    (h.stOpts as { onLeave: () => void }).onLeave();
+    (h.stOpts as { onLeaveBack: () => void }).onLeaveBack();
+    expect(h.disable).toHaveBeenCalledTimes(2);
   });
 
   it('keeps all words in the DOM for the static (reduced motion) list', () => {
