@@ -16,5 +16,5 @@ Existing cards EOB-283/284 (done) are superseded. `NEW-n` are cards the orchestr
 
 ## 4. Verification
 
-- [ ] NEW-6 (qa) Ephemeral run green; `GET /` identical to baseline; `/api/v1/story-passages` 404; production smoke after promotion
-- [ ] NEW-7 (devops, infra gate, after production) remove `FEATURE_STORY_SECTION` from `portfolio-flags` in `oci-infra`
+- [x] NEW-6 (qa) Ephemeral run green in the story PR (CI); `GET /` identical to baseline; `/api/v1/story-passages` 404; production smoke after promotion
+- NEW-7 (devops, infra gate, after production) tracked as a separate card (oci-infra repo): remove `FEATURE_STORY_SECTION` from `portfolio-flags`.
