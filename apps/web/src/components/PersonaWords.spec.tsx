@@ -30,6 +30,7 @@ vi.mock('gsap', () => {
         revert: h.revert,
       }),
       set: h.set,
+      killTweensOf: vi.fn(),
       timeline: () => tl,
       delayedCall: vi.fn(),
       utils: {
@@ -51,6 +52,8 @@ vi.mock('gsap/ScrollTrigger', () => ({
         kill: vi.fn(),
       };
     },
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
   },
 }));
 
@@ -112,11 +115,13 @@ describe('PersonaWords Component', () => {
     expect(h.mmCalls).toBe(1);
   });
 
-  it('pins with a fixed length and no scrub', () => {
+  it('pins for about one viewport (not a few px) and no scrub', () => {
     render(<PersonaWords />);
     expect(h.stOpts?.pin).toBe(true);
     expect(h.stOpts?.scrub).toBeUndefined();
-    expect(h.stOpts?.end).toBe('+=100');
+    expect(h.stOpts?.invalidateOnRefresh).toBe(true);
+    const end = (h.stOpts?.end as () => string)();
+    expect(Number(end.replace('+=', ''))).toBeGreaterThanOrEqual(400);
   });
 
   it('steps by wheel via Observer with a gesture tolerance and preventDefault', () => {

@@ -22,8 +22,20 @@ const STEP_HALF = 0.3;
 const COOLDOWN = 0.15;
 // Minimum swipe distance (px) that counts as a gesture.
 const SWIPE_THRESHOLD = 40;
-// Fixed pin length in px; the words advance by gestures, not by scroll distance.
-const PIN_LENGTH = 100;
+// Pin length: one viewport. The words advance by gestures, not by scroll
+// distance, but real wheel bursts / smooth scrolling / trackpad momentum move
+// the scroll position by far more than a few px in one frame, so a short range
+// is jumped over and the pin never takes over (EOB-371).
+const pinLength = () => `+=${Math.max(window.innerHeight, 400)}`;
+// Native input (wheel/touch/keys) this recent counts as "the user is scrolling
+// into the section" and may be clamped to the pin; Home/End/anchors are not.
+const INPUT_WINDOW = 600;
+// After Home/End, never take over (smooth scrolling passes through the range).
+const JUMP_SUPPRESS = 1500;
+// Right after engaging, a still-running native smooth scroll is re-clamped.
+const REENGAGE_WINDOW = 300;
+// Y offset of words that are not the current one (above: -, below: +).
+const OFFSET_Y = 50;
 
 const NEXT_KEYS = new Set(['ArrowDown', 'PageDown', ' ']);
 const PREV_KEYS = new Set(['ArrowUp', 'PageUp']);
@@ -50,11 +62,34 @@ export function PersonaWords() {
         ) as HTMLElement[];
         const last = wordElements.length - 1;
 
-        gsap.set(wordElements, { opacity: 0, y: 50 });
-        gsap.set(wordElements[0], { opacity: 1, y: 0 });
-
         let index = 0;
         let locked = false;
+        let running: gsap.core.Timeline | null = null;
+        let cooldown: gsap.core.Tween | null = null;
+        let lastInput = Number.NEGATIVE_INFINITY;
+        let noEngageUntil = 0;
+        let engagedAt = Number.NEGATIVE_INFINITY;
+
+        // Deterministic visible state derived only from `index`: the current
+        // word is shown, every other one is hidden. Re-applied on every
+        // engage/refresh so no half-finished tween can leave words stacked.
+        const place = () => {
+          wordElements.forEach((el, i) => {
+            gsap.set(el, {
+              opacity: i === index ? 1 : 0,
+              y: i === index ? 0 : i < index ? -OFFSET_Y : OFFSET_Y,
+            });
+          });
+        };
+        const stopRunning = () => {
+          running?.kill();
+          running = null;
+          cooldown?.kill();
+          cooldown = null;
+          gsap.killTweensOf(wordElements);
+          locked = false;
+        };
+        place();
         // ScrollTrigger runs onEnter/onLeave synchronously on its first
         // refresh (page loaded already inside or past the section), before
         // the Observer exists. The callbacks are inert until it does; the
@@ -64,7 +99,8 @@ export function PersonaWords() {
         const trigger = ScrollTrigger.create({
           trigger: containerRef.current,
           start: 'top top',
-          end: `+=${PIN_LENGTH}`,
+          end: pinLength,
+          invalidateOnRefresh: true,
           pin: true,
           onEnter: (self) => ready && engage(self, 1),
           onEnterBack: (self) => ready && engage(self, -1),
@@ -85,14 +121,21 @@ export function PersonaWords() {
             release(dir);
             return;
           }
+          // Snap any leftover state to the current word before animating, so
+          // the transition always starts from a known state.
+          stopRunning();
+          place();
           locked = true;
           const from = wordElements[index];
           const to = wordElements[target];
           index = target;
-          gsap
+          running = gsap
             .timeline({
               onComplete: () => {
-                gsap.delayedCall(COOLDOWN, () => {
+                running = null;
+                place();
+                cooldown = gsap.delayedCall(COOLDOWN, () => {
+                  cooldown = null;
                   locked = false;
                 });
               },
@@ -178,34 +221,93 @@ export function PersonaWords() {
 
         function engage(self: ScrollTrigger, dir: 1 | -1) {
           if (observer.isEnabled) return;
-          // A jump past the range (Home/End, anchors) also fires enter
-          // callbacks; only take over when the position is really inside it.
           const y = self.scroll();
           if (y < self.start || y > self.end) return;
           // Move 1px inside the range so the pin holds, then take over.
           self.scroll(dir === 1 ? self.start + 1 : self.end - 1);
-          locked = false;
+          // A step interrupted by leaving the range must not keep running.
+          stopRunning();
+          place();
+          engagedAt = performance.now();
           observer.enable();
         }
+
+        // Native input tracking (passive, always on): tells a user scrolling
+        // into the section apart from Home/End/anchor jumps.
+        const noteInput = () => {
+          lastInput = performance.now();
+        };
+        const noteKey = (e: KeyboardEvent) => {
+          if (e.key === 'Home' || e.key === 'End') {
+            noEngageUntil = performance.now() + JUMP_SUPPRESS;
+          } else if (!isInteractive(e.target)) {
+            noteInput();
+          }
+        };
+        const inputEvents = ['wheel', 'touchstart', 'touchmove', 'touchend'];
+        for (const type of inputEvents) {
+          window.addEventListener(type, noteInput, { passive: true });
+        }
+        window.addEventListener('keydown', noteKey, { passive: true });
 
         // The Observer is ON only while the scroll position is inside the
         // pinned range and OFF everywhere else (Home/End, Tab focus, anchors,
         // scrollbar drag, momentum). Also catches landing exactly on `start`,
-        // where onEnter does not fire.
+        // where onEnter does not fire, and (EOB-371) a wheel/touch burst that
+        // jumps over the whole range: with modest overshoot (<= 1 viewport)
+        // the position is clamped back to the pin and the Observer engages.
+        let lastY = trigger.scroll();
         const onScroll = () => {
           const y = trigger.scroll();
+          const prev = lastY;
+          lastY = y;
+          const now = performance.now();
           const inRange = y >= trigger.start && y <= trigger.end;
+          const userScrolling = now - lastInput < INPUT_WINDOW;
           if (observer.isEnabled) {
-            if (!inRange) observer.disable();
+            if (inRange) return;
+            // Native smooth scroll still animating right after engaging.
+            if (userScrolling && now - engagedAt < REENGAGE_WINDOW) {
+              trigger.scroll(
+                y > trigger.end ? trigger.end - 1 : trigger.start + 1,
+              );
+              return;
+            }
+            observer.disable();
+          } else if (now < noEngageUntil) {
+            return;
           } else if (inRange) {
             engage(trigger, y >= (trigger.start + trigger.end) / 2 ? -1 : 1);
+          } else if (userScrolling) {
+            const max = window.innerHeight;
+            const down =
+              prev < trigger.start && y > trigger.end && y - trigger.end <= max;
+            const up =
+              prev > trigger.end &&
+              y < trigger.start &&
+              trigger.start - y <= max;
+            if (down || up) {
+              trigger.scroll(down ? trigger.start + 1 : trigger.end - 1);
+              engage(trigger, down ? 1 : -1);
+            }
           }
         };
+        const onRefresh = () => {
+          if (!running) place();
+          lastY = trigger.scroll();
+        };
+        ScrollTrigger.addEventListener('refresh', onRefresh);
         window.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
 
         return () => {
           window.removeEventListener('scroll', onScroll);
+          ScrollTrigger.removeEventListener('refresh', onRefresh);
+          for (const type of inputEvents) {
+            window.removeEventListener(type, noteInput);
+          }
+          window.removeEventListener('keydown', noteKey);
+          stopRunning();
           observer.kill();
           trigger.kill();
         };
