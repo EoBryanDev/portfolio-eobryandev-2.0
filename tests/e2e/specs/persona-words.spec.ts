@@ -148,8 +148,7 @@ test.describe('persona-words (web-content: single-step scroll)', () => {
       expect(await y()).toBeLessThan(afterWheel);
       const before = await y();
       await page.keyboard.press('Space');
-      await page.waitForTimeout(500);
-      expect(await y()).toBeGreaterThan(before);
+      await expect.poll(y).toBeGreaterThan(before);
       expect(await current(page)).toBe(0);
 
       await page.keyboard.press('Home');
