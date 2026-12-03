@@ -7,7 +7,7 @@ Epic P-EOB-5. Owner: DBA (requirements). Platform Engineering implements where/h
 | Data | Where | Nature |
 |---|---|---|
 | Content tables (`profiles`, `career-entries`, `tech-categories`, `tech-skills`, `projects`) | database `eobryandev-portifolio` on `pg-main` | Public professional information the owner chose to publish: name is **not** stored (static in the web), city/state, job role, education institutions and years, employers and periods, skills, project descriptions and public links |
-| Image objects | OCI bucket `portfolio-assets` (public read, ADR 0003) | Curated public images (portrait, project screenshots) |
+| Image objects | OCI bucket `eobryandev`, prefix `portfolio-eobryandev-2.0/` (public read, ADR 0003) | Curated public images (portrait, project screenshots) |
 | Migration bookkeeping table | same database | Schema version only |
 | Seed data files | git (`apps/api/src/database/seed/data`) | Same content as the tables; the primary source |
 
@@ -46,7 +46,7 @@ Compliance note: the data is the owner's own public professional profile, publis
 ## 5. What Platform Engineering must implement (infra repo, infra gate)
 
 1. **Read-only runtime role** `eobryandev_portifolio_ro` (schema.md section 8): create role, `CONNECTION LIMIT 10`, `GRANT CONNECT`, per-role/database `statement_timeout='5s'` and `idle_in_transaction_session_timeout='10s'`, in the same manner as `provision-portfolio`; create the Secret for the API (`DATABASE_URL` with the ro credential) next to the existing `portfolio-api` Secret pattern; the migrator keeps the owner credential. (Pending user confirmation, DECISION D2; without it the API uses the owner role.)
-2. **Bucket lifecycle rule** for `portfolio-assets` (ADR 0003, Terraform): delete previous (noncurrent) object versions after 30 days. No expiry on current objects. Must stay within OCI Always Free (section 6).
+2. **Bucket lifecycle rule** for `eobryandev` (ADR 0003, Terraform): delete previous (noncurrent) object versions after 30 days. No expiry on current objects. Must stay within OCI Always Free (section 6).
 3. **No change** to CNPG backup schedule, retention (`1w`) or ObjectStore: the existing configuration meets these requirements. Keep the existing backup alerts/monitoring (`podmonitor.yaml`); not widened.
 4. Confirm the migrator Job runs as PreSync before the API rollout and that its failure alerts (`PortfolioMigrateFailed`, nfr.md) exist, since recovery relies on that Job.
 
@@ -60,7 +60,7 @@ Always Free Object Storage is 20 GB of total storage (Standard + Infrequent Acce
 |---|---|---|
 | Current images | at most ~10 objects, each <= 500 KB originals (NFR-P7), about 5 MB | yes |
 | Noncurrent versions kept 30 days | bound by changes: even 20 replaced images at 500 KB = 10 MB | yes |
-| Hard cap for `portfolio-assets` | **100 MB total including noncurrent versions** (about 0.5 % of 20 GB); exceeding it is a retention bug | yes |
+| Hard cap for the portfolio prefix in `eobryandev` | **100 MB total including noncurrent versions** (about 0.5 % of 20 GB); exceeding it is a retention bug | yes |
 | `pg-backups` | unchanged by this epic; Platform reports its current size so that `pg-backups` + 100 MB stays under 20 GB, with at least 10 % headroom | to verify (outside this epic) |
 | Requests | image delivery path matters: with ADR 0009 option B the web optimizer fetches each image from the bucket once per cache lifetime and Cloudflare caches the result (tens to low hundreds of requests per month). With ADR 0009 option A (direct bucket URL in the browser) every visitor image view is a bucket request and could consume the 50,000/month shared with backups. Retention requirement: image delivery must not be option A. Lifecycle evaluation runs inside the service; Platform to confirm it is not metered against the request quota, and if it is, the rule costs about one operation per object per day at most (< 300/month) | yes with ADR 0009 B |
 
