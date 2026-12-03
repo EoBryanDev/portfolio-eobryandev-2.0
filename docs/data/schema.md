@@ -227,6 +227,7 @@ Mechanics (validated on a throwaway Postgres 17: select allowed, insert and crea
 - Reversibility: every migration file exports a reviewed `up` and `down` (Kysely `Migrator`: `migrateToLatest` / `migrateDown`, run programmatically by the migrator image; no migration CLI in images). Tested in CI on (a) an empty database: up, down, up; (b) a seeded database: up, seed, down, up, seed (row counts and content identical).
 - Backward compatible with the previous API image (NFR-A5: rollback is an image-tag revert): expand/contract only. A column the old image reads is never dropped or renamed in the same release as the code that stops reading it; no destructive migration without a DECISION.
 - DDL in section 3 is the target state after all content stories; stories create their own tables incrementally (section 11).
+- Destructive migration on record: `0007-drop-story-passages` (EOB-367, owner decision 2026-12-03) drops the empty `story-passages` table in the release AFTER the image that stopped using it (EOB-361, live 2026-12-02). `up` sets `lock_timeout`, takes `ACCESS EXCLUSIVE`, then raises if any row exists (no CASCADE); `down` recreates the table exactly as `0006` (ro SELECT via the default privileges of `0001`). Rollback target after it ships: the EOB-361 image or later, never an image older than EOB-361.
 
 ## 10. Seed strategy and idempotency (FR-9, NFR-M4, A4, A6)
 

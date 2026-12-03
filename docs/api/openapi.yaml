@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Portfolio Content API
-  version: 1.0.0
+  version: 1.1.0
   summary: Read-only content API for the eobryandev portfolio.
   description: |
     Read-only API (epic "Dynamic portfolio via API", Linear P-EOB-5) that serves the
@@ -18,6 +18,10 @@ info:
     - Health endpoints (`/healthz`, `/readyz`) are version-neutral: they ignore
       `X-API-Version`.
     - Processing order: method check (405) -> version check (400) -> routing (404).
+    - Changes: 1.1.0 (2026-12-03, EOB-367) records the removal of `/story-passages`
+      (path removed from this document by EOB-361/EOB-365; it now answers `404`; its
+      table is dropped by migration 0007). `info.version` is the document revision,
+      not the `X-API-Version` value, which stays `1`.
     - Exposure: cluster-internal only (ADR 0008, accepted). The only consumer is the
       web server (ADR 0007, accepted), which always sends `X-API-Version: 1`.
     - Read-only (FR-8): only `GET`, `HEAD` and `OPTIONS` are accepted. Any other method
