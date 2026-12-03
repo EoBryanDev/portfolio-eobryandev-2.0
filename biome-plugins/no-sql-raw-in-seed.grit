@@ -1,0 +1,13 @@
+language js
+
+// SR-API-9 (EOB-336): seed SQL takes data only as bound parameters (sql`...${value}`).
+// sql.raw / sql.lit inline text into the statement, so they are forbidden under the seed directory.
+or {
+  `sql.raw($args)`,
+  `sql.lit($args)`,
+  `sql[$key]($args)`,
+  `$obj.dangerouslyRaw($args)`
+} as $call where {
+  $filename <: r".*/apps/api/src/database/seed/.*",
+  register_diagnostic(span=$call, message="SR-API-9: no sql.raw/sql.lit (or computed sql[...] access) in seed code; pass data as bound parameters.", severity="error")
+}

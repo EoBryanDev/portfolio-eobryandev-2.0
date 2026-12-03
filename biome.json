@@ -48,5 +48,6 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "plugins": ["./biome-plugins/no-sql-raw-in-seed.grit"]
 }
