@@ -1,0 +1,12 @@
+# Risk map of this project, read by the delivery scripts from the default branch only. Only the owner merges changes here.
+# "<level> <extended regex on the path>". Built-in critical rules (auth, migrations, secrets, infra, CI, this file) always win;
+# unlisted paths are normal. A low path whose diff adds network, env, storage or raw HTML code becomes normal.
+critical ^apps/api/src/database/
+low ^apps/web/src/components/
+low ^apps/web/src/content/
+low ^apps/web/public/
+low ^tests/e2e/specs/(career|hero|persona-words|projects|sections|tech-stack|visual)\.spec\.ts$
+
+# Green low-risk PRs may be merged into the default branch by the orchestrator.
+auto_merge low
+look_url https://eobryandev.synit.top
