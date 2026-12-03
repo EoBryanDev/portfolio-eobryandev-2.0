@@ -74,6 +74,9 @@ jobs:
           ASSETS_BASE_URL: https://objectstorage.us-phoenix-1.oraclecloud.com/n/axidysriu3ae/b/eobryandev/o/portfolio-eobryandev-2.0/
         run: pnpm turbo run lint typecheck test build --filter="...[origin/${BASE_REF}]"
 
+      - name: Asset script tests (prepare-image metadata strip, bucket prefix)
+        run: node --test scripts/assets/*.test.mjs
+
   sca:
     name: SCA (pnpm audit)
     runs-on: ubuntu-24.04-arm

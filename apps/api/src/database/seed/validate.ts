@@ -8,6 +8,8 @@ const IMAGE_KEY =
   /^[a-z0-9-]+\/[a-z0-9-]+\.[0-9a-f]{8}\.(webp|avif|png|jpe?g)$/;
 const HTML_LIKE = /<[A-Za-z/!?]/;
 const CONTROL_NOT_NEWLINE = /[^\P{Cc}\n]/u;
+// Any Unicode format character (bidi overrides, ZWSP, ZWJ, BOM, soft hyphen). EOB-336: no seed text
+// uses emoji ZWJ sequences, so U+200D has no exception; add one (ZWJ only between emoji) if that changes.
 const FORMAT_CHAR = /\p{Cf}/u;
 const WHITESPACE = /\s/u;
 const ISO_MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])-01$/;

@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, CTX, makeSeedData, must } from '../../../test/seed-fixtures';
 import { parseAssetsBaseUrl, parseSeedProfile } from './config';
+import { loadSeedData } from './load-seed-data';
 import { formatViolations, validateSeed } from './run-seed';
-import type { ISeedData, IViolation } from './types';
+import { type ISeedData, type IViolation, SEED_PROFILES } from './types';
 
 function rules(data: ISeedData, ctx = CTX): string[] {
   return validateSeed(data, ctx).map((v) => `${v.table}/${v.field}: ${v.rule}`);
@@ -74,6 +75,51 @@ describe('seed phase-1 validation (SR-API-9)', () => {
     expect(rules(data)).toEqual([`projects/description: ${rule}`]);
   });
 
+  // EOB-336: every Unicode format character (Cf) is refused, ZWJ included. No seed profile uses
+  // emoji ZWJ sequences (checked below), so U+200D gets no emoji exception.
+  it.each([
+    ['RLO U+202E', 'abc\u202Edef'],
+    ['ZWSP U+200B', 'abc\u200Bdef'],
+    ['ZWJ U+200D inside a word', 'Typ\u200DeScript'],
+    ['LRI U+2066', 'a\u2066b'],
+    ['BOM U+FEFF', '\uFEFFabc'],
+    ['soft hyphen U+00AD', 'Type\u00ADScript'],
+  ])(
+    'rejects format character %s in every free-text field kind',
+    (_name, text) => {
+      const data = makeSeedData();
+      must(data.profiles[0]).role = text;
+      must(data.projects[0]).title = text;
+      must(data.projects[0]).tags = ['ok', text];
+      must(data.careerEntries[0]).highlights = [text];
+      must(data.careerEntries[0]).field_of_study = text;
+      must(data.profiles[0]).image_alt = text;
+      expect(rules(data)).toEqual(
+        expect.arrayContaining([
+          'profiles/role: format-character',
+          'projects/title: format-character',
+          'projects/tags: item-format-character',
+          'career-entries/highlights: item-format-character',
+          'career-entries/field_of_study: format-character',
+          'profiles/image_alt: format-character',
+        ]),
+      );
+    },
+  );
+
+  it.each(SEED_PROFILES)(
+    'the %s seed data has no format characters and validates clean',
+    async (profile) => {
+      const data = await loadSeedData(profile);
+      expect(JSON.stringify(data)).not.toMatch(/\p{Cf}/u);
+      expect(
+        validateSeed(data, { ...CTX, profile }).filter((v) =>
+          v.rule.includes('format-character'),
+        ),
+      ).toEqual([]);
+    },
+  );
+
   it('allows newline and a bare less-than sign', () => {
     const data = makeSeedData();
     (data.projects[0] as { description: string }).description = 'a < 3\nb';
@@ -143,7 +189,7 @@ describe('seed source hygiene', () => {
     expect(files.length).toBeGreaterThan(3);
     for (const file of files) {
       expect(readFileSync(file, 'utf8'), file).not.toMatch(
-        /sql\s*\.\s*(raw|lit)\b|\.raw\(|dangerouslyRaw/,
+        /sql\s*\.\s*(raw|lit)\b|sql\s*\[|\.raw\(|dangerouslyRaw|\{[^}]*\b(raw|lit)\b[^}]*\}\s*=\s*sql\b/,
       );
     }
   });
