@@ -42,7 +42,7 @@ describe.skipIf(!ADMIN_URL)('seed runner (real Postgres 17)', () => {
       max: 4,
       applicationName: 'itest-seed',
     });
-    await runMigrations(db, 'up'); // the real migrations 0001-0006
+    await runMigrations(db, 'up'); // the real migrations 0001-0007
   });
 
   afterEach(async () => {

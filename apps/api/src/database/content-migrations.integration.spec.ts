@@ -1,6 +1,6 @@
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Migrator } from 'kysely/migration';
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import {
   ADMIN_URL,
   createTestDatabase,
@@ -47,8 +47,21 @@ async function tableExists(
   return rows[0]?.t !== null;
 }
 
+/** Owner and ACL of one table: proves a recreated table gets the same grants (ro SELECT via default privileges). */
+async function ownerAndAcl(
+  admin: Kysely<unknown>,
+  table: string,
+): Promise<string> {
+  const { rows } = await sql<{ line: string }>`
+    SELECT pg_get_userbyid(relowner) || ':' || coalesce(relacl::text, '') AS line
+      FROM pg_class WHERE oid = ('public.' || quote_ident(${table}))::regclass`.execute(
+    admin,
+  );
+  return rows[0]?.line ?? '';
+}
+
 describe.skipIf(!ADMIN_URL)(
-  'content migrations 0002-0006 (real Postgres 17)',
+  'content migrations 0002-0007 (real Postgres 17)',
   () => {
     let testDb: ITestDatabase;
     let owner: Kysely<IDatabase>;
@@ -566,6 +579,109 @@ describe.skipIf(!ADMIN_URL)(
             );
           }),
         ).rejects.toThrow(/projects_sort_order_unique/);
+      });
+    });
+
+    describe('0007-drop-story-passages (EOB-367)', () => {
+      const name = '0007-drop-story-passages';
+      const previous = '0006-story-passages';
+      const table = 'story-passages';
+      const newMigrator = () =>
+        new Migrator({ db: owner, provider: new StaticMigrationProvider() });
+      const executed = async (): Promise<string[]> => {
+        const { rows } = await sql<{
+          name: string;
+        }>`SELECT name FROM kysely_migration ORDER BY name`.execute(owner);
+        return rows.map((r) => r.name);
+      };
+      const snapshot = async (): Promise<string[]> => [
+        await introspect(admin, table),
+        await ownerAndAcl(admin, table),
+      ];
+
+      it('a fully migrated DB has no story-passages table and 0007 recorded', async () => {
+        expect(await tableExists(admin, table)).toBe(false);
+        expect(await executed()).toContain(name);
+      });
+
+      it('up on an empty table drops it (seeded DB: other content untouched); down recreates it identically to 0006', async () => {
+        await owner
+          .insertInto('projects')
+          .values(
+            PRODUCTION_PROJECTS.map((r) => ({
+              ...r,
+              tags: [...r.tags],
+            })) as never,
+          )
+          .execute();
+        const migrator = newMigrator();
+        // Reference: the table exactly as 0006 up creates it on this database.
+        expect(
+          (await migrator.migrateTo('0005-projects')).error,
+        ).toBeUndefined();
+        expect(await tableExists(admin, table)).toBe(false);
+        expect((await migrator.migrateTo(previous)).error).toBeUndefined();
+        const reference = await snapshot();
+        expect(reference[0]).toContain('story-passages_sort_order_unique');
+        expect(reference[1]).toContain('eobryandev_portifolio_ro=r/');
+
+        expect((await migrator.migrateTo(name)).error).toBeUndefined();
+        expect(await tableExists(admin, table)).toBe(false);
+        expect(await executed()).toContain(name);
+
+        expect((await migrator.migrateTo(previous)).error).toBeUndefined();
+        expect(await executed()).not.toContain(name);
+        expect(await snapshot()).toEqual(reference);
+        await roCanSelect(table);
+
+        // and up again on the recreated (empty) table
+        expect((await migrator.migrateTo(name)).error).toBeUndefined();
+        expect(await tableExists(admin, table)).toBe(false);
+        const { rows } = await sql<{
+          n: string;
+        }>`SELECT count(*)::text AS n FROM projects`.execute(owner);
+        expect(rows[0]?.n).toBe(String(PRODUCTION_PROJECTS.length));
+      });
+
+      it('aborts without dropping when the table has rows (no bookkeeping row)', async () => {
+        const migrator = newMigrator();
+        expect((await migrator.migrateTo(previous)).error).toBeUndefined();
+        await sql`INSERT INTO "story-passages" (slug, text, sort_order) VALUES ('p-1', 't', 1)`.execute(
+          owner,
+        );
+        const up = await migrator.migrateTo(name);
+        expect(String(up.error)).toMatch(/aborted: "story-passages" has 1 row/);
+        expect(await tableExists(admin, table)).toBe(true);
+        const { rows } = await sql<{
+          n: string;
+        }>`SELECT count(*)::text AS n FROM "story-passages"`.execute(owner);
+        expect(rows[0]?.n).toBe('1');
+        expect(await executed()).not.toContain(name);
+      });
+
+      it('takes the lock before the guard: an uncommitted writer makes up fail on lock_timeout, never drop', async () => {
+        const migrator = newMigrator();
+        expect((await migrator.migrateTo(previous)).error).toBeUndefined();
+        const writer = new Client({ connectionString: testDb.ownerUrl });
+        await writer.connect();
+        try {
+          await writer.query('BEGIN');
+          // Invisible to the migration's count(*), but holds ROW EXCLUSIVE on the table.
+          await writer.query(
+            `INSERT INTO "story-passages" (slug, text, sort_order) VALUES ('p-1', 't', 1)`,
+          );
+          const up = await migrator.migrateTo(name);
+          expect(String(up.error)).toMatch(/lock timeout/);
+          await writer.query('COMMIT');
+        } finally {
+          await writer.end();
+        }
+        expect(await tableExists(admin, table)).toBe(true);
+        expect(await executed()).not.toContain(name);
+        // once the writer is gone, the guard sees the committed row and aborts
+        expect(String((await migrator.migrateTo(name)).error)).toMatch(
+          /has 1 row/,
+        );
       });
     });
 

@@ -295,3 +295,12 @@ test.describe('content endpoints', () => {
     });
   }
 });
+
+// EOB-361/EOB-367: the story passages endpoint was removed and its table dropped (migration 0007).
+test.describe('removed endpoints', () => {
+  test('GET /story-passages -> 404 problem', async ({ request }) => {
+    const res = await request.get('/story-passages');
+    const body = await expectProblem(res, 404, 'not-found', 'Problem');
+    expect(body.instance).toBe('/story-passages');
+  });
+});

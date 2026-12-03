@@ -243,6 +243,16 @@ describe('read-only matrix (SR-API-1, D-214-2)', () => {
       },
     );
 
+    it('GET /story-passages is a 404 problem (endpoint removed, table dropped: EOB-361, EOB-367)', async () => {
+      const res = await send('GET', '/story-passages');
+      expect(res.status).toBe(404);
+      expect(res.headers['content-type']).toBe(PROBLEM_CT);
+      const body = JSON.parse(res.body);
+      expectValid('Problem', body);
+      expect(body.status).toBe(404);
+      expect(body.instance).toBe('/story-passages');
+    });
+
     it('GET with an unsupported X-API-Version is 400 (non-health), health ignores it', async () => {
       const bad = await send('GET', '/hero', { 'x-api-version': '2' });
       expect(bad.status).toBe(400);
