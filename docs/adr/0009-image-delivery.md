@@ -11,7 +11,7 @@ Browsers request `/_next/image?...` on `eobryandev.synit.top`. The web pod fetch
 
 Hardening (all mandatory, verified by tests SR-IMG-6):
 - **SR-IMG-0** Prerequisite: the SEC-001 hotfix ships first (patched `next` at 16.4.1 or later at scan time, `sharp` at 0.35.5 or later, `postcss` at 8.5.18 or later). The `@img/sharp-linux-arm64` binary must be present in the standalone image (`sharp` is in `ignoredBuiltDependencies` today).
-- **SR-IMG-1** `images.remotePatterns` has exactly one entry: `https`, hostname `objectstorage.<region>.oraclecloud.com`, `pathname: /n/<namespace>/b/portfolio-assets/o/portfolio/**`, `search: ''`, derived from build arg `ASSETS_BASE_URL`. The build fails if the arg is missing or not `https://`. No `domains`, no wildcards.
+- **SR-IMG-1** `images.remotePatterns` has exactly one entry: `https`, hostname `objectstorage.<region>.oraclecloud.com`, `pathname: /n/<namespace>/b/<bucket>/o/<prefix>/**` (live: bucket `eobryandev`, prefix `portfolio-eobryandev-2.0/`, see ADR 0003 amendment), `search: ''`, derived from build arg `ASSETS_BASE_URL`. The build fails if the arg is missing or not `https://`. No `domains`, no wildcards.
 - **SR-IMG-2** `dangerouslyAllowSVG: false`, `contentDispositionType: 'attachment'`, `contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;"`.
 - **SR-IMG-3** `maximumRedirects: 0`.
 - **SR-IMG-4** `qualities: [75]`, `deviceSizes` / `imageSizes` reduced to the 5-6 sizes the layout uses, `formats: ['image/avif', 'image/webp']`, `minimumCacheTTL` of 2592000 or more, `localPatterns` limited to the bundled fallback.

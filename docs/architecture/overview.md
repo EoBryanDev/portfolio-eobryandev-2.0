@@ -27,7 +27,7 @@ Hard constraint: everything fits the OCI Always Free plan (section 10).
  +-----------------------------------------------------------------------------------+
       |  sslmode=require                         |
       v                                          v
- CNPG pg-main (ns databases)              OCI Object Storage bucket portfolio-assets
+ CNPG pg-main (ns databases)              OCI Object Storage bucket eobryandev (prefix portfolio-eobryandev-2.0/)
  db eobryandev-portifolio                 (public objects, no listing; ADR 0003)
  OTLP -> otel-collector (ns monitoring) -> Prometheus / Tempo / Loki -> Grafana
 ```
@@ -35,7 +35,7 @@ Hard constraint: everything fits the OCI Always Free plan (section 10).
 ## 2. Delivery order (prerequisites first)
 
 0. **Hotfix SEC-001 (separate feature, before the epic):** upgrade `next` (+ `eslint-config-next`) to a release with no open high/critical advisory (16.4.1 or later at scan time), `sharp` to 0.35.5 or later, `postcss` to 8.5.18 or later, on the current single-app repo; redeploy. ADR 0009 is conditional on it, and no production promotion in this epic happens before it is closed.
-1. Infra preparation (infra gate, can run in parallel with 2-3): SEC-002 backup policy scoping -> bucket `portfolio-assets` (ADR 0003); read-only role + `REVOKE ... FROM PUBLIC` (ADR 0002); ADR 0011 security-list change (affects all apps).
+1. Infra preparation (infra gate, can run in parallel with 2-3): SEC-002 backup policy scoping -> bucket `eobryandev`, prefix `portfolio-eobryandev-2.0/` (ADR 0003 amendment); read-only role + `REVOKE ... FROM PUBLIC` (ADR 0002); ADR 0011 security-list change (affects all apps).
 2. F1 Monorepo foundation (ADR 0001), including per-app Dockerfiles, CI scans (SR-CI-*), `.dockerignore`, removal of the unused `@splinetool/react-spline`, and the ephemeral validation workflow (ADR 0012).
 3. F2 API and DB foundation (Kysely, ADR 0005): Nest skeleton, `DatabaseModule` with `KYSELY_RO` / `KYSELY_OWNER`, versioning middleware, 405 middleware, problem filter, migrations, seed runner, health.
 4. F9 Deploy and environment wiring: manifests, Secrets, NetworkPolicies, PSA labels, flags ConfigMap, dashboards and alerts.
@@ -138,7 +138,7 @@ All three workloads use the SR-K8S-1 `securityContext`. Images are referenced by
 ## 9. Required infra-repo changes (DevOps / Platform; repo `EoBryanDev/oci-infra`; every apply needs the infra gate)
 
 1. **SEC-002** `terraform/modules/oci/backups.tf`: scope the backup service policy to the `pg-backups` bucket; verify a base backup and WAL archive after apply. Must land before the new bucket holds content.
-2. **Bucket** `terraform/modules/oci/portfolio-assets.tf`: `oci_objectstorage_bucket.portfolio_assets` (`ObjectReadWithoutList`, Standard tier, `auto_tiering = "Disabled"`, versioning on), `oci_objectstorage_object_lifecycle_policy` (delete previous versions after 30 days), IAM policy for the Object Storage service to run lifecycle, variable `portfolio_assets_bucket`, output `portfolio_assets_base_url` re-exported at the root. No PARs. Cybersec reviews the plan.
+2. **Bucket** `terraform/modules/oci/public-assets.tf`: `oci_objectstorage_bucket.public_assets` (bucket `eobryandev`, ADR 0003 amendment) (`ObjectReadWithoutList`, Standard tier, `auto_tiering = "Disabled"`, versioning on), `oci_objectstorage_object_lifecycle_policy` (delete previous versions after 30 days), IAM policy for the Object Storage service to run lifecycle, variable `public_assets_bucket` (planned names were `portfolio_assets_*`). No PARs. Cybersec reviews the plan.
 3. **Origin lockdown** (ADR 0011, accepted): `network.tf` security list 80/443 limited to `cloudflare_ip_ranges` (option A), affecting all apps; scheduled monthly `terraform plan` for drift.
 4. **DNS:** none.
 5. **Postgres** `k8s/apps/infra/postgres/manifests/provision-portfolio.yaml`: role `eobryandev_portifolio_ro` with grants and settings (ADR 0002, SR-DB-2/3), `REVOKE ALL ON DATABASE ... FROM PUBLIC`, `REVOKE CREATE ON SCHEMA public FROM PUBLIC`; Secret `portfolio-db-ro` in ns `databases` (imperative).
