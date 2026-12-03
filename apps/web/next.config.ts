@@ -43,6 +43,9 @@ const nextConfig: NextConfig = {
   turbopack: { root: repoRoot },
   // Workspace package shipped as TS source.
   transpilePackages: ['@portfolio/api-types'],
+  // EOB-346: keep the gRPC exporter as a real node_modules require so output tracing
+  // copies its full pnpm dependency chain (@grpc/grpc-js) into the standalone output.
+  serverExternalPackages: ['@opentelemetry/exporter-trace-otlp-grpc'],
   // SR-IMG-1..4; build fails without a valid ASSETS_BASE_URL.
   images: buildImagesConfig(process.env.ASSETS_BASE_URL),
   // SR-WEB-1
